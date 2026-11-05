@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { analyze } from '../../../src/core/analyze.js'
 import { renderReport } from '../../../src/reporters/markdown.js'
-import { json, load, summarize } from '../../helpers.js'
+import { json, load, run, summarize } from '../../helpers.js'
 
 const en = {
   title: 'Your cart',
@@ -281,6 +281,71 @@ describe('Rails plural forms (nested under the key)', () => {
         )
       ).toEqual([])
     }
+  })
+})
+
+describe('Rails plural forms in JSON wrapped in the locale (i18n-js)', () => {
+  async function mismatches(
+    enItems: Record<string, string>,
+    frItems: Record<string, string>
+  ) {
+    const issues = await run('placeholder-mismatch', {
+      'locales/en.json': json({ en: { items: enItems } }),
+      'locales/fr.json': json({ fr: { items: frItems } })
+    })
+    return issues.map((issue) => issue.message)
+  }
+
+  const items = { one: 'One item', other: '%{count} items' }
+
+  it('accepts %{count} in a form whose English text has no count', async () => {
+    const found = await mismatches(items, {
+      one: '%{count} article',
+      other: '%{count} articles'
+    })
+    expect(found).toEqual([])
+  })
+
+  it('still reports another unexpected placeholder next to it', async () => {
+    const found = await mismatches(items, {
+      one: '%{count} article de %{store}',
+      other: '%{count} articles'
+    })
+    expect(found).toEqual(['`items.one`: unexpected `{store}`'])
+  })
+
+  it('still reports {count} without the percent sign', async () => {
+    const found = await mismatches(items, {
+      one: '{count} article',
+      other: '%{count} articles'
+    })
+    expect(found).toEqual(['`items.one`: unexpected `{count}`'])
+  })
+
+  it('still reports %{count} missing from a form that has it in English', async () => {
+    const found = await mismatches(items, {
+      one: 'Un article',
+      other: 'Des articles'
+    })
+    expect(found).toEqual(['`items.other`: missing `{count}`'])
+  })
+
+  it('still reports %{count} when the base has no `other` form', async () => {
+    const found = await mismatches(
+      { one: 'One item' },
+      { one: '%{count} article' }
+    )
+    expect(found).toEqual(['`items.one`: unexpected `{count}`'])
+  })
+
+  it('still reports %{count} in a key that is not a plural form', async () => {
+    const issues = await run('placeholder-mismatch', {
+      'locales/en.json': json({ en: { title: 'Items' } }),
+      'locales/fr.json': json({ fr: { title: '%{count} articles' } })
+    })
+    expect(issues.map((issue) => issue.message)).toEqual([
+      '`title`: unexpected `{count}`'
+    ])
   })
 })
 
