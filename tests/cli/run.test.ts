@@ -101,6 +101,58 @@ describe('runCli', () => {
     expect(result.out).toContain('✖ 1 new issue (1 error) compared with main')
   })
 
+  describe('--base when the other branch moved on', () => {
+    // main translates `old` after feature branched off
+    function moved() {
+      const root = project()
+      git(root, 'checkout', '-q', '-b', 'feature')
+      git(root, 'checkout', '-q', 'main')
+      write(root, { 'locales/ar.json': json({ old: 'قديم', a: 'أ' }) })
+      git(root, 'commit', '-q', '-am', 'translate old')
+      git(root, 'checkout', '-q', 'feature')
+      return root
+    }
+
+    it('does not blame this branch for what the other branch fixed', async () => {
+      const result = await cli(moved(), '--base', 'main')
+      expect(result.code).toBe(0)
+      expect(result.out).toContain(
+        '✔ No new translation issues compared with main.'
+      )
+    })
+
+    it('still finds what this branch added', async () => {
+      const root = moved()
+      write(root, {
+        'locales/en.json': json({ old: 'Old', a: 'A', fresh: 'New' })
+      })
+      git(root, 'commit', '-q', '-am', 'add fresh')
+
+      const result = await cli(root, '--base', 'main')
+      expect(result.code).toBe(1)
+      expect(result.out).toContain('Missing key fresh')
+      expect(result.out).not.toContain('Missing key old')
+      expect(result.out).toContain('✖ 1 new issue (1 error) compared with main')
+    })
+  })
+
+  it('compares with the ref itself without a shared history, and says why', async () => {
+    const root = project()
+    git(root, 'checkout', '-q', '--orphan', 'other')
+    write(root, {
+      'locales/en.json': json({ old: 'Old', a: 'A', fresh: 'New' })
+    })
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'unrelated')
+
+    const result = await cli(root, '--base', 'main')
+    expect(result.code).toBe(1)
+    expect(result.out).toContain(
+      'Could not find where this branch started from main (no shared history, or a shallow clone), so it is compared with main itself.'
+    )
+    expect(result.out).toContain('✖ 1 new issue (1 error) compared with main')
+  })
+
   it('lists existing issues when they can fail the run', async () => {
     const result = await cli(project(), '--fail-on-existing')
     expect(result.code).toBe(1)

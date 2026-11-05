@@ -14,7 +14,12 @@ import type { Issue, Project } from '../core/types.js'
 import { renderReport } from '../reporters/markdown.js'
 import { type Style, renderTerminal } from '../reporters/terminal.js'
 import { HELP, readArgs } from './args.js'
-import { commitFileSource, resolveCommit, stagedFileSource } from './git.js'
+import {
+  commitFileSource,
+  forkPoint,
+  resolveCommit,
+  stagedFileSource
+} from './git.js'
 
 export interface CliIO {
   cwd: string
@@ -125,7 +130,7 @@ async function check(argv: string[], io: CliIO): Promise<number> {
   let hasBaseline = false
   const ref = args.base ?? 'HEAD'
   if (!args.all) {
-    const base = await analyzeBase(io.cwd, ref, config)
+    const base = await analyzeBase(io.cwd, ref, config, !!args.base)
     if (base.status === 'not-found' && args.base) {
       io.err(
         `--base "${args.base}" is not a branch, tag or commit in this repository.`
@@ -135,6 +140,7 @@ async function check(argv: string[], io: CliIO): Promise<number> {
     if (base.status === 'ok') {
       issues = markNew(head, base.issues)
       hasBaseline = true
+      if (base.note) notes.push(base.note)
     } else notes.push(base.note)
   }
 
@@ -201,13 +207,14 @@ function missingBase(project: Project, config: Config): string | undefined {
 }
 
 type BaseResult =
-  | { status: 'ok'; issues: Issue[] }
+  | { status: 'ok'; issues: Issue[]; note?: string }
   | { status: 'not-found' | 'skipped'; note: string }
 
 async function analyzeBase(
   cwd: string,
   ref: string,
-  config: Config
+  config: Config,
+  branch: boolean
 ): Promise<BaseResult> {
   const commit = await resolveCommit(cwd, ref)
   if (!commit.ok) {
@@ -219,10 +226,22 @@ async function analyzeBase(
           : 'There is no commit yet, so every issue is checked.'
     }
   }
+  // A branch is compared from where this one started, as a pull request is
+  const start = branch ? await forkPoint(cwd, commit.sha) : commit.sha
   try {
-    const source = await commitFileSource(cwd, commit.sha, patternsOf(config))
+    const source = await commitFileSource(
+      cwd,
+      start ?? commit.sha,
+      patternsOf(config)
+    )
     const project = await loadProject(source, loadOptions(config))
-    return { status: 'ok', issues: analyze(project, analyzeOptions(config)) }
+    return {
+      status: 'ok',
+      issues: analyze(project, analyzeOptions(config)),
+      note: start
+        ? undefined
+        : `Could not find where this branch started from ${ref} (no shared history, or a shallow clone), so it is compared with ${ref} itself.`
+    }
   } catch (error) {
     return {
       status: 'skipped',

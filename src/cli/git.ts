@@ -32,6 +32,19 @@ export async function resolveCommit(cwd: string, ref: string): Promise<Commit> {
   }
 }
 
+// Where HEAD branched from the commit, undefined without a shared history
+export async function forkPoint(
+  cwd: string,
+  sha: string
+): Promise<string | undefined> {
+  try {
+    const { stdout } = await git(cwd, ['merge-base', 'HEAD', sha])
+    return stdout.trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
 // Files of a commit, with paths relative to cwd as in the working tree
 export async function commitFileSource(
   cwd: string,
