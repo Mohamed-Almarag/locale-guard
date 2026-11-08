@@ -204,18 +204,54 @@ describe('parseConfig', () => {
       {},
       {
         path: '.localeguard.yml',
-        values: { files: 5, 'ignore-keys': null, 'ignore-values': 5 }
+        values: { files: null, 'ignore-keys': 5, 'ignore-values': 5 }
       }
     )
     expect(result).toEqual({
       ok: false,
       errors: [
-        'Invalid "files" in .localeguard.yml: expected a list, or text separated by commas (got 5)',
-        'Invalid "ignore-keys" in .localeguard.yml: expected a list, or text separated by commas (got null)',
+        'Invalid "files" in .localeguard.yml: expected a list, or text separated by commas (got null)',
+        'Invalid "ignore-keys" in .localeguard.yml: expected a list, or text separated by commas (got 5)',
         'Invalid "ignore-values" in .localeguard.yml: expected a list, or text separated by commas (got 5)'
       ]
     })
   })
+
+  it('reads a list key with nothing under it as an empty list', () => {
+    const result = parseConfig(
+      {},
+      {
+        path: '.localeguard.yml',
+        values: {
+          files: 'l/{locale}.json',
+          'ignore-keys': null,
+          'ignore-locales': null,
+          'ignore-values': null,
+          'disable-checks': null
+        }
+      }
+    )
+    expect(result.ok && result.config).toMatchObject({
+      'ignore-keys': [],
+      'ignore-locales': [],
+      'ignore-values': [],
+      'disable-checks': []
+    })
+  })
+
+  it.each(['format', 'base-locale', 'fail-on', 'check-when', 'comment'])(
+    'still rejects %s with nothing under it',
+    (name) => {
+      const result = parseConfig(
+        {},
+        {
+          path: '.localeguard.yml',
+          values: { files: 'l/{locale}.json', [name]: null }
+        }
+      )
+      expect(result.ok).toBe(false)
+    }
+  )
 
   it('rejects an unknown check name', () => {
     const result = parseConfig({
