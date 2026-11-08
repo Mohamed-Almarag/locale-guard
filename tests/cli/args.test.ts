@@ -31,6 +31,7 @@ describe('readArgs', () => {
       staged: false,
       output: 'report.md',
       config: 'x.yml',
+      suggestIgnoreValues: false,
       help: false,
       version: false
     })

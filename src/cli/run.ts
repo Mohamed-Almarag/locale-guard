@@ -10,7 +10,9 @@ import {
   loadConfigFile,
   loadOptions
 } from '../core/settings.js'
+import { suggestIgnoreValues } from '../core/suggest-ignore-values.js'
 import type { Issue, Project } from '../core/types.js'
+import { renderIgnoreValues } from '../reporters/ignore-values.js'
 import { renderReport } from '../reporters/markdown.js'
 import { type Style, renderTerminal } from '../reporters/terminal.js'
 import { HELP, readArgs } from './args.js'
@@ -61,6 +63,12 @@ async function check(argv: string[], io: CliIO): Promise<number> {
   }
   if (args.all && args.base) {
     io.err('--all checks every issue, so it cannot be used with --base.')
+    return INVALID
+  }
+  if (args.suggestIgnoreValues && (args.all || args.base || args.staged)) {
+    io.err(
+      '--suggest-ignore-values reads the files on disk and compares nothing, so it cannot be used with --all, --base or --staged.'
+    )
     return INVALID
   }
 
@@ -125,6 +133,12 @@ async function check(argv: string[], io: CliIO): Promise<number> {
     return INVALID
   }
 
+  if (args.suggestIgnoreValues) {
+    for (const note of notes) io.out(io.style('dim', note))
+    await suggest(project, config, args.output, io)
+    return 0
+  }
+
   const head = analyze(project, analyzeOptions(config))
   let issues = head
   let hasBaseline = false
@@ -153,8 +167,7 @@ async function check(argv: string[], io: CliIO): Promise<number> {
 
   if (args.output) {
     const path = resolve(io.cwd, args.output)
-    await mkdir(dirname(path), { recursive: true })
-    await writeFile(
+    await save(
       path,
       renderReport({
         issues,
@@ -192,6 +205,48 @@ async function check(argv: string[], io: CliIO): Promise<number> {
     )
   }
   return verdict.failed ? 1 : 0
+}
+
+// Only prints or writes the list: the settings file stays as it is
+async function suggest(
+  project: Project,
+  config: Config,
+  output: string | undefined,
+  io: CliIO
+): Promise<void> {
+  if (config['disable-checks'].includes('untranslated')) {
+    io.out(
+      'The untranslated check is turned off in disable-checks, so there is nothing to suggest.'
+    )
+    return
+  }
+  const suggestion = suggestIgnoreValues(
+    project,
+    analyze(project, analyzeOptions(config))
+  )
+  if (suggestion.values === 0) {
+    io.out('No untranslated warnings, so there is nothing to suggest.')
+    return
+  }
+  const list = renderIgnoreValues(suggestion)
+  if (output) {
+    await save(resolve(io.cwd, output), `${list}\n`)
+    io.out(`List written to ${output}`)
+    return
+  }
+  io.out(list)
+  io.out('')
+  io.out(
+    io.style(
+      'dim',
+      'To save this list as a file: npx locale-guard-cli --suggest-ignore-values --output ignore-values.yml'
+    )
+  )
+}
+
+async function save(path: string, text: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, text)
 }
 
 function missingBase(project: Project, config: Config): string | undefined {

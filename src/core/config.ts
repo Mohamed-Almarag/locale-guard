@@ -50,10 +50,12 @@ const list = z
       .filter(Boolean)
   )
 
-// A line can hold commas ("Visa, Mastercard, Amex"), so it is kept whole and split
+// A line can hold commas ("Visa, Mastercard, Amex"), so it is kept whole and split.
+// Null is a key with only comments under it, as --suggest-ignore-values can write
 const valueList = z
-  .union([z.array(z.string()), z.string()])
+  .union([z.array(z.string()), z.string(), z.null()])
   .transform((value) => {
+    if (value === null) return []
     const values = Array.isArray(value)
       ? value
       : value.split('\n').flatMap((line) => [line, ...line.split(',')])

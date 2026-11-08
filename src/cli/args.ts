@@ -16,6 +16,7 @@ const OPTIONS: ParseArgsOptionsConfig = {
   staged: { type: 'boolean' },
   output: { type: 'string' },
   config: { type: 'string' },
+  'suggest-ignore-values': { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
   ...Object.fromEntries(
@@ -33,6 +34,7 @@ export interface CliArgs {
   staged: boolean
   output?: string
   config?: string
+  suggestIgnoreValues: boolean
   help: boolean
   version: boolean
 }
@@ -71,6 +73,7 @@ export function readArgs(argv: string[]): CliArgs {
     staged: values.staged === true,
     output: text('output'),
     config: text('config'),
+    suggestIgnoreValues: values['suggest-ignore-values'] === true,
     help: values.help === true,
     version: values.version === true
   }
@@ -95,6 +98,11 @@ Compare:
 Output:
   --output <file>           Also write the report as Markdown, as in the
                             pull request comment
+
+Suggest:
+  --suggest-ignore-values   List the values behind the untranslated warnings,
+                            to review and paste under ignore-values. With
+                            --output, writes the list as YAML
 
 Settings (same as the Action inputs):
   --config <file>           Settings file (default: .localeguard.yml)
