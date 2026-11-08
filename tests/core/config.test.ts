@@ -199,6 +199,24 @@ describe('parseConfig', () => {
     })
   })
 
+  it('says a list setting expects a list, not true or false', () => {
+    const result = parseConfig(
+      {},
+      {
+        path: '.localeguard.yml',
+        values: { files: 5, 'ignore-keys': null, 'ignore-values': 5 }
+      }
+    )
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        'Invalid "files" in .localeguard.yml: expected a list, or text separated by commas (got 5)',
+        'Invalid "ignore-keys" in .localeguard.yml: expected a list, or text separated by commas (got null)',
+        'Invalid "ignore-values" in .localeguard.yml: expected a list, or text separated by commas (got 5)'
+      ]
+    })
+  })
+
   it('rejects an unknown check name', () => {
     const result = parseConfig({
       files: 'l/{locale}.json',

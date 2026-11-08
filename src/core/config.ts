@@ -42,8 +42,10 @@ const FRAMEWORKS: Record<string, string> = {
   react: 'react-intl or react-i18next'
 }
 
+const LIST = 'expected a list, or text separated by commas'
+
 const list = z
-  .union([z.array(z.string()), z.string()])
+  .union([z.array(z.string()), z.string()], { error: LIST })
   .transform((value) =>
     (Array.isArray(value) ? value : value.split(/[\n,]/))
       .map((item) => item.trim())
@@ -53,7 +55,7 @@ const list = z
 // A line can hold commas ("Visa, Mastercard, Amex"), so it is kept whole and split.
 // Null is a key with only comments under it, as --suggest-ignore-values can write
 const valueList = z
-  .union([z.array(z.string()), z.string(), z.null()])
+  .union([z.array(z.string()), z.string(), z.null()], { error: LIST })
   .transform((value) => {
     if (value === null) return []
     const values = Array.isArray(value)
@@ -62,7 +64,9 @@ const valueList = z
     return [...new Set(values.map((item) => item.trim()).filter(Boolean))]
   })
 
-const flag = z.union([z.boolean(), z.stringbool()])
+const flag = z.union([z.boolean(), z.stringbool()], {
+  error: 'expected true or false'
+})
 
 const settings = z.strictObject({
   format: z
@@ -195,6 +199,5 @@ function describe(issue: z.core.$ZodIssue): string {
   if (issue.code === 'invalid_value') {
     return `expected one of ${issue.values.join(', ')}`
   }
-  if (issue.code === 'invalid_union') return 'expected true or false'
   return issue.message
 }
