@@ -101,7 +101,11 @@ async function check(argv: string[], io: CliIO): Promise<number> {
         '',
         'or name them in the command:',
         '',
-        '  npx locale-guard-cli --files "locales/{locale}.json"'
+        '  npx locale-guard-cli --files "locales/{locale}.json"',
+        '',
+        'or let it find them and write the file:',
+        '',
+        '  npx locale-guard-cli --init'
       ].join('\n')
     )
     return INVALID

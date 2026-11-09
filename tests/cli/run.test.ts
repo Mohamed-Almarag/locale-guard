@@ -315,6 +315,9 @@ describe('runCli', () => {
       expect(result.code).toBe(2)
       expect(result.err).toContain('No .localeguard.yml was found')
       expect(result.err).toContain('npx locale-guard-cli --files')
+      expect(result.err).toContain(
+        'or let it find them and write the file:\n\n  npx locale-guard-cli --init'
+      )
     })
 
     it('lets options win over the config file', async () => {
