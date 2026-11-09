@@ -22,6 +22,7 @@ import {
   resolveCommit,
   stagedFileSource
 } from './git.js'
+import { runInit } from './init.js'
 
 export interface CliIO {
   cwd: string
@@ -29,6 +30,8 @@ export interface CliIO {
   out: (text: string) => void
   err: (text: string) => void
   style: Style
+  // Reads an answer, undefined when the input is not a terminal
+  ask?: (question: string) => Promise<string>
 }
 
 // Settings or usage problems, as ESLint does
@@ -60,6 +63,13 @@ async function check(argv: string[], io: CliIO): Promise<number> {
   if (args.version) {
     io.out(io.version)
     return 0
+  }
+  if (args.init) {
+    if (argv.length > 1) {
+      io.err('--init asks for each setting, so it takes no other options.')
+      return INVALID
+    }
+    return runInit(io)
   }
   if (args.all && args.base) {
     io.err('--all checks every issue, so it cannot be used with --base.')

@@ -17,6 +17,7 @@ const OPTIONS: ParseArgsOptionsConfig = {
   output: { type: 'string' },
   config: { type: 'string' },
   'suggest-ignore-values': { type: 'boolean' },
+  init: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
   ...Object.fromEntries(
@@ -35,6 +36,7 @@ export interface CliArgs {
   output?: string
   config?: string
   suggestIgnoreValues: boolean
+  init: boolean
   help: boolean
   version: boolean
 }
@@ -74,6 +76,7 @@ export function readArgs(argv: string[]): CliArgs {
     output: text('output'),
     config: text('config'),
     suggestIgnoreValues: values['suggest-ignore-values'] === true,
+    init: values.init === true,
     help: values.help === true,
     version: values.version === true
   }
@@ -98,6 +101,10 @@ Compare:
 Output:
   --output <file>           Also write the report as Markdown, as in the
                             pull request comment
+
+Start:
+  --init                    Ask a few questions and write .localeguard.yml,
+                            and, if you say yes, a GitHub Action and git hooks
 
 Suggest:
   --suggest-ignore-values   List the values behind the untranslated warnings,

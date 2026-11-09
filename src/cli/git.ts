@@ -45,6 +45,21 @@ export async function forkPoint(
   }
 }
 
+// `origin/main`, from the branch the remote checks out by default
+export async function defaultBranch(cwd: string): Promise<string | undefined> {
+  try {
+    const { stdout } = await git(cwd, [
+      'symbolic-ref',
+      '--quiet',
+      '--short',
+      'refs/remotes/origin/HEAD'
+    ])
+    return stdout.trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
 // Files of a commit, with paths relative to cwd as in the working tree
 export async function commitFileSource(
   cwd: string,
