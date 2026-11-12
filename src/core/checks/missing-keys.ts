@@ -49,7 +49,7 @@ function missing(
 ): Issue {
   const file = expectedFile(target, base, baseEntry.key)
   const anchor = target.files.some((f) => f.path === file)
-    ? anchorFor(target, key)
+    ? anchorFor(target, key, file)
     : { line: undefined, column: undefined }
 
   return {
