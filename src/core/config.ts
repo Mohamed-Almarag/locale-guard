@@ -43,6 +43,7 @@ const FRAMEWORKS: Record<string, string> = {
 }
 
 const LIST = 'expected a list, or text separated by commas'
+const TEXT = 'expected text'
 
 const list = z
   .union([z.array(z.string()), z.string()], { error: LIST })
@@ -72,13 +73,13 @@ const flag = z.union([z.boolean(), z.stringbool()], {
 
 const settings = z.strictObject({
   format: z
-    .string()
+    .string({ error: TEXT })
     .trim()
     .toLowerCase()
     .pipe(z.enum(Object.keys(FORMATS) as (keyof typeof FORMATS)[]))
     .default('json')
     .transform((name) => FORMATS[name]),
-  'base-locale': z.string().trim().min(1).default('en'),
+  'base-locale': z.string({ error: TEXT }).trim().min(1).default('en'),
   files: list
     .refine(
       (patterns) => patterns.length > 0,
@@ -92,7 +93,7 @@ const settings = z.strictObject({
     }),
   // A base file named without its locale: lang/main.json next to lang/main-ar.json
   'base-file': z
-    .string()
+    .string({ error: TEXT })
     .trim()
     .refine(
       (path) => !path.includes('{locale}'),

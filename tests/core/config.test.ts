@@ -253,6 +253,29 @@ describe('parseConfig', () => {
     }
   )
 
+  it('says a text setting expects text', () => {
+    const result = parseConfig(
+      {},
+      {
+        path: '.localeguard.yml',
+        values: {
+          files: 'l/{locale}.json',
+          format: null,
+          'base-locale': null,
+          'base-file': 5
+        }
+      }
+    )
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        'Invalid "format" in .localeguard.yml: expected text (got null)',
+        'Invalid "base-locale" in .localeguard.yml: expected text (got null)',
+        'Invalid "base-file" in .localeguard.yml: expected text (got 5)'
+      ]
+    })
+  })
+
   it('rejects an unknown check name', () => {
     const result = parseConfig({
       files: 'l/{locale}.json',
