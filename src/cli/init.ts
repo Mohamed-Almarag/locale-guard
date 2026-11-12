@@ -10,11 +10,13 @@ import {
 } from '../core/config.js'
 import {
   LIBRARIES,
+  combinePatterns,
   findLibraries,
   findPatterns,
   localesOf
 } from '../core/discover.js'
 import { localFileSource } from '../core/loaders/index.js'
+import { isLocaleCode } from '../core/locale-code.js'
 import { toGlob, validatePattern } from '../core/loaders/pattern.js'
 import { defaultBranch } from './git.js'
 import type { CliIO } from './run.js'
@@ -94,17 +96,22 @@ export async function runInit(io: CliIO): Promise<number> {
     localesOf([pattern], await source.glob([toGlob(pattern)]))
   )
   const locales = localesOf(files, await source.glob(files.map(toGlob)))
-  const baseLocale =
-    locales[
-      await prompt.choose(
-        'Which locale do the others translate from?',
-        locales,
-        locales.includes('en') ? locales.indexOf('en') : undefined
-      )
-    ] ?? ''
+  const baseFile = await chooseBaseFile(prompt, files, paths)
+  const baseLocale = baseFile
+    ? await localeOf(prompt, baseFile)
+    : (locales[
+        await prompt.choose(
+          'Which locale do the others translate from?',
+          locales,
+          locales.includes('en') ? locales.indexOf('en') : undefined
+        )
+      ] ?? '')
 
   const writes: Write[] = [
-    { path: CONFIG_FILE, text: settingsText(library, baseLocale, files) }
+    {
+      path: CONFIG_FILE,
+      text: settingsText(library, baseLocale, files, baseFile)
+    }
   ]
   const notes: string[] = []
   const action = await existingAction(io.cwd)
@@ -167,7 +174,8 @@ async function chooseFiles(
   paths: string[],
   localesFor: (pattern: string) => Promise<string[]>
 ): Promise<string[]> {
-  const found = findPatterns(paths)
+  const separate = findPatterns(paths)
+  const found = [...separate, ...combinePatterns(separate, paths)]
   if (found.length === 1) {
     const [only] = found as [(typeof found)[number]]
     if (
@@ -179,33 +187,72 @@ async function chooseFiles(
       return [only.pattern]
     }
   } else if (found.length > 1) {
-    const index = await prompt.choose(
-      'Locale files were found in more than one place. Which ones should be checked?',
+    const picked = await prompt.chooseSome(
+      'Locale files were found in more than one place. Which ones should be checked? Pick one number, or several such as 1,3.',
       [
         ...found.map((f) => `${f.pattern} (${listed(f.locales)})`),
         'All of them',
         'Another path, typed in'
-      ]
+      ],
+      found.length
     )
-    if (index < found.length) return [found[index]?.pattern ?? '']
-    if (index === found.length) return found.map((f) => f.pattern)
+    if (picked[0] === found.length) return separate.map((f) => f.pattern)
+    if (picked[0] !== found.length + 1) {
+      return picked.map((index) => found[index]?.pattern ?? '')
+    }
   } else prompt.say('No locale files were found.')
 
   for (;;) {
-    const pattern = (
+    const patterns = (
       await prompt.text(
-        'Path of the locale files, with {locale} where the language code goes (for example locales/{locale}.json):'
+        'Path of the locale files, with {locale} where the language code goes (for example locales/{locale}.json). Separate several paths with commas:'
       )
     )
-      .replace(/\\/g, '/')
-      .replace(/^\.\//, '')
-    const problem = validatePattern(pattern)
-    if (problem) prompt.say(problem)
-    else if ((await localesFor(pattern)).length === 0) {
-      prompt.say(
-        `No locale files match ${pattern}. Check the path and try again.`
-      )
-    } else return [pattern]
+      .split(',')
+      .map((pattern) => pattern.trim().replace(/\\/g, '/').replace(/^\.\//, ''))
+      .filter(Boolean)
+    const problems: string[] = []
+    for (const pattern of patterns) {
+      const problem = validatePattern(pattern)
+      if (problem) problems.push(problem)
+      else if ((await localesFor(pattern)).length === 0) {
+        problems.push(
+          `No locale files match ${pattern}. Check the path and try again.`
+        )
+      }
+    }
+    if (patterns.length > 0 && problems.length === 0) return patterns
+    for (const problem of problems) prompt.say(problem)
+  }
+}
+
+// `lang/main.json` next to `lang/main-{locale}.json` holds the base locale
+async function chooseBaseFile(
+  prompt: Prompt,
+  files: string[],
+  paths: string[]
+): Promise<string | undefined> {
+  if (files.length !== 1) return undefined
+  const [pattern = ''] = files
+  const path = pattern.replace(/[-_.]\{locale\}(?=\.[^/.]+$)/, '')
+  if (path === pattern || path.includes('*') || !paths.includes(path)) {
+    return undefined
+  }
+  return (await prompt.confirm(
+    `${path} has no locale code in its name. Is it the file the others translate from?`,
+    true
+  ))
+    ? path
+    : undefined
+}
+
+async function localeOf(prompt: Prompt, path: string): Promise<string> {
+  for (;;) {
+    const answer =
+      (await prompt.text(`Which locale is ${path} written in? [en]`, true)) ||
+      'en'
+    if (isLocaleCode(answer)) return answer
+    prompt.say(`${answer} is not a locale code, such as en or pt-BR.`)
   }
 }
 
@@ -282,9 +329,12 @@ async function planHooks(
   }
 
   notes.push(
-    'With Husky, add these lines to .husky/pre-commit and .husky/pre-push:',
+    'With Husky, add this line to .husky/pre-commit:',
     '',
     `  ${commit}`,
+    '',
+    'And this line to .husky/pre-push:',
+    '',
     `  ${push}`,
     '',
     'With Lefthook, add these lines to lefthook.yml:',
@@ -342,12 +392,14 @@ function hasNoHooks(text: string): boolean {
 function settingsText(
   format: string,
   baseLocale: string,
-  files: string[]
+  files: string[],
+  baseFile?: string
 ): string {
   const text = stringify({
     format,
     'base-locale': baseLocale,
-    files: files.length === 1 ? files[0] : files
+    files: files.length === 1 ? files[0] : files,
+    ...(baseFile ? { 'base-file': baseFile } : {})
   })
   const file = readConfigFile(CONFIG_FILE, text)
   const parsed = typeof file === 'string' ? undefined : parseConfig({}, file)
@@ -454,10 +506,38 @@ class Prompt {
     }
   }
 
-  async text(question: string): Promise<string> {
+  // Indexes of the options; one from `alone` on is never taken with others
+  async chooseSome(
+    question: string,
+    options: string[],
+    alone: number
+  ): Promise<number[]> {
+    this.say(question)
+    options.forEach((option, i) => this.say(`  ${i + 1}) ${option}`))
+    for (;;) {
+      const numbers = (await this.ask('Number: '))
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map(Number)
+      const valid = numbers.every(
+        (n) => Number.isInteger(n) && n >= 1 && n <= options.length
+      )
+      const picked = [...new Set(numbers.map((n) => n - 1))]
+      if (valid && picked.length === 1) return picked
+      if (valid && picked.length > 1 && picked.every((i) => i < alone)) {
+        return picked
+      }
+      this.say(
+        `Type a number from 1 to ${options.length}, or several from 1 to ${alone} such as 1,3.`
+      )
+    }
+  }
+
+  async text(question: string, empty = false): Promise<string> {
     for (;;) {
       const answer = (await this.ask(`${question} `)).trim()
-      if (answer) return answer
+      if (answer || empty) return answer
     }
   }
 }

@@ -56,6 +56,73 @@ export function findPatterns(paths: string[]): FoundPattern[] {
   )
 }
 
+// Places that differ in one folder name as one: `plugins/*-assets/lang/{locale}.json`
+export function combinePatterns(
+  found: FoundPattern[],
+  paths: string[]
+): FoundPattern[] {
+  const groups = new Map<string, string[][]>()
+  for (const { pattern } of found) {
+    const parts = pattern.split('/')
+    parts.slice(0, -1).forEach((part, i) => {
+      if (part.includes('{locale}') || part.includes('*')) return
+      const key = [...parts.slice(0, i), '\0', ...parts.slice(i + 1)].join('/')
+      groups.set(key, [...(groups.get(key) ?? []), parts])
+    })
+  }
+
+  const combined = new Map<string, FoundPattern>()
+  for (const [key, members] of groups) {
+    if (members.length < 2) continue
+    const index = key.split('/').indexOf('\0')
+    const names = members.map((parts) => parts[index] as string)
+    // Whole words only: `*-assets`, never `*es` for `messages` and `locales`
+    const shared = commonStart(names)
+    const start = shared.slice(0, lastSeparator(shared) + 1)
+    const ending = reverse(
+      commonStart(names.map((n) => reverse(n.slice(start.length))))
+    )
+    const cut = ending.search(/[-_.]/)
+    const end = cut === -1 ? '' : ending.slice(cut)
+    if (!start && !end) continue
+    const part = `${start}*${end}`
+    const pattern = key.replace('\0', part)
+    const matched = matching(pattern, paths)
+    const locales = [...new Set(matched.map((m) => m.locale))].sort()
+    combined.set(pattern, { pattern, locales, files: matched.length })
+  }
+  return [...combined.values()].sort(
+    (a, b) =>
+      b.locales.length - a.locales.length ||
+      b.files - a.files ||
+      (a.pattern < b.pattern ? -1 : 1)
+  )
+}
+
+function commonStart(names: string[]): string {
+  const [first = ''] = names
+  let length = 0
+  while (
+    length < first.length &&
+    names.every((name) => name[length] === first[length])
+  ) {
+    length++
+  }
+  return first.slice(0, length)
+}
+
+function lastSeparator(text: string): number {
+  return Math.max(
+    text.lastIndexOf('-'),
+    text.lastIndexOf('_'),
+    text.lastIndexOf('.')
+  )
+}
+
+function reverse(text: string): string {
+  return [...text].reverse().join('')
+}
+
 // The locales a pattern finds, as the checks read them
 export function localesOf(patterns: string[], paths: string[]): string[] {
   const locales = patterns.flatMap((pattern) =>
@@ -70,7 +137,7 @@ function matching(pattern: string, paths: string[]): PatternMatch[] {
     .filter((m): m is PatternMatch => !!m && isLocaleCode(m.locale))
 }
 
-// `locales/ar.json`, `config/locales/devise.ar.yml`, `locales/ar/common.json`
+// `locales/ar.json`, `locales/devise.ar.yml`, `lang/main-ar.json`, `locales/ar/x.json`
 function candidates(path: string): string[] {
   const extension = EXTENSION.exec(path)?.[0]
   if (!extension) return []
@@ -84,6 +151,15 @@ function candidates(path: string): string[] {
     const file = [...pieces.slice(0, i), '{locale}', ...pieces.slice(i + 1)]
     found.push([...dirs, `${file.join('.')}${extension}`].join('/'))
   })
+  // `main-pt-BR.json`: the whole code after the first hyphen that leads to one
+  const hyphen = [...name.matchAll(/-/g)].find((m) => {
+    const before = name.slice(0, m.index)
+    return !isLocaleCode(before) && isLanguage(name.slice(m.index + 1))
+  })
+  if (hyphen && !name.includes('.')) {
+    const file = `${name.slice(0, hyphen.index + 1)}{locale}`
+    found.push([...dirs, `${file}${extension}`].join('/'))
+  }
   dirs.forEach((dir, i) => {
     if (!isLanguage(dir)) return
     const nested = i < dirs.length - 1

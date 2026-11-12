@@ -150,7 +150,7 @@ describe('--init', () => {
     const all = vueProject(files)
     const result = await init(all, ['', '3', '', '', ''])
     expect(result.out).toContain(
-      'Locale files were found in more than one place. Which ones should be checked?\n' +
+      'Locale files were found in more than one place. Which ones should be checked? Pick one number, or several such as 1,3.\n' +
         '  1) messages/{locale}.json (ar, en, fr)\n' +
         '  2) locales/{locale}.json (ar, en)\n' +
         '  3) All of them\n' +
@@ -193,6 +193,100 @@ describe('--init', () => {
     )
     expect(read(root, '.localeguard.yml')).toBe(
       'format: next-intl\nbase-locale: en\nfiles: i18n/main-{locale}.json\n'
+    )
+  })
+
+  it('takes several places by their numbers, but All of them alone', async () => {
+    const root = vueProject({
+      'messages/en.json': json({ a: 'A' }),
+      'messages/ar.json': json({ a: 'أ' }),
+      'messages/fr.json': json({ a: 'A' }),
+      'extra/en.json': json({ b: 'B' }),
+      'extra/ar.json': json({ b: 'ب' })
+    })
+    const result = await init(root, ['', '1,4', '2,3', '', '', '', ''])
+    expect(result.out).toContain(
+      'Type a number from 1 to 5, or several from 1 to 3 such as 1,3.'
+    )
+    expect(parse(read(root, '.localeguard.yml'))).toEqual({
+      format: 'vue-i18n',
+      'base-locale': 'en',
+      files: ['extra/{locale}.json', 'locales/{locale}.json']
+    })
+  })
+
+  it('takes several typed paths separated by commas', async () => {
+    const root = folder({
+      'package.json': '{}',
+      'core/locales/en.yml': 'a: A\n',
+      'i18n/locales/ar.yml': 'a: أ\n',
+      'i18n/locales/fr.yml': 'a: A\n'
+    })
+    const result = await init(root, [
+      '10',
+      'n',
+      'core/locales/{locale}.yml, i18n/x/{locale}.yml',
+      'core/locales/{locale}.yml, i18n/locales/{locale}.yml',
+      '',
+      '',
+      ''
+    ])
+    expect(result.out).toContain(
+      'No locale files match i18n/x/{locale}.yml. Check the path and try again.'
+    )
+    expect(parse(read(root, '.localeguard.yml'))).toEqual({
+      format: 'json',
+      'base-locale': 'en',
+      files: ['core/locales/{locale}.yml', 'i18n/locales/{locale}.yml']
+    })
+  })
+
+  it('asks if a file named without a locale is the base, and its locale', async () => {
+    const files = {
+      'package.json': '{}',
+      'lang/main.json': json({ a: 'A' }),
+      'lang/main-ar.json': json({ a: 'أ' }),
+      'lang/main-pt-BR.json': json({ a: 'A' })
+    }
+    const root = folder(files)
+    const result = await init(root, ['10', '', '', 'x', 'de', '', ''])
+    expect(result.asked).toContain(
+      'lang/main.json has no locale code in its name. Is it the file the others translate from? [Y/n] '
+    )
+    expect(result.out).toContain('x is not a locale code, such as en or pt-BR.')
+    expect(parse(read(root, '.localeguard.yml'))).toEqual({
+      format: 'json',
+      'base-locale': 'de',
+      files: 'lang/main-{locale}.json',
+      'base-file': 'lang/main.json'
+    })
+
+    const other = folder(files)
+    await init(other, ['10', '', 'n', '1', '', ''])
+    expect(parse(read(other, '.localeguard.yml'))).toEqual({
+      format: 'json',
+      'base-locale': 'ar',
+      files: 'lang/main-{locale}.json'
+    })
+  })
+
+  it('offers places that differ in one folder name as one, after each', async () => {
+    const root = folder({
+      'package.json': '{}',
+      'plugins/chat-assets/lang/en.json': json({ a: 'A' }),
+      'plugins/chat-assets/lang/ar.json': json({ a: 'أ' }),
+      'plugins/mail-assets/lang/en.json': json({ b: 'B' }),
+      'plugins/mail-assets/lang/ar.json': json({ b: 'ب' })
+    })
+    const result = await init(root, ['10', '3', '', '', ''])
+    expect(result.out).toContain(
+      '  1) plugins/chat-assets/lang/{locale}.json (ar, en)\n' +
+        '  2) plugins/mail-assets/lang/{locale}.json (ar, en)\n' +
+        '  3) plugins/*-assets/lang/{locale}.json (ar, en)\n' +
+        '  4) All of them\n'
+    )
+    expect(read(root, '.localeguard.yml')).toContain(
+      'files: plugins/*-assets/lang/{locale}.json'
     )
   })
 
@@ -350,7 +444,10 @@ describe('--init', () => {
     const root = vueProject()
     const result = await init(root, ['', '', '', '', 'y', 'origin/main'])
     expect(result.out).toContain(
-      'With Husky, add these lines to .husky/pre-commit and .husky/pre-push:'
+      'With Husky, add this line to .husky/pre-commit:\n\n' +
+        '  npx locale-guard-cli --staged\n\n' +
+        'And this line to .husky/pre-push:\n\n' +
+        '  npx locale-guard-cli --base origin/main\n'
     )
     expect(result.out).toContain(
       'With Lefthook, add these lines to lefthook.yml:'

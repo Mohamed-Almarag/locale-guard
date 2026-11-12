@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  combinePatterns,
   findLibraries,
   findPatterns,
   localesOf
@@ -76,6 +77,65 @@ describe('findPatterns', () => {
         'messages/fr.json'
       ])
     ).toEqual(['messages/{locale}.json', 'tests/fixtures/{locale}.json'])
+  })
+
+  it('finds the whole locale code after a hyphen', () => {
+    expect(
+      findPatterns([
+        'lang/main.json',
+        'lang/main-ar.json',
+        'lang/main-pt-BR.json',
+        'lang/main-zh-CN.json',
+        'lang/vee-validate-ur.json'
+      ])
+    ).toEqual([
+      {
+        pattern: 'lang/main-{locale}.json',
+        locales: ['ar', 'pt-BR', 'zh-CN'],
+        files: 3
+      }
+    ])
+  })
+
+  it('keeps a locale with a region whole, without a hyphen pattern', () => {
+    expect(
+      patterns(['locales/es.json', 'locales/es-US.json', 'locales/fr-CA.json'])
+    ).toEqual(['locales/{locale}.json'])
+  })
+})
+
+describe('combinePatterns', () => {
+  const combined = (paths: string[]) =>
+    combinePatterns(findPatterns(paths), paths)
+
+  it('joins places that differ in one folder name', () => {
+    expect(
+      combined([
+        'plugins/chat-assets/lang/en.json',
+        'plugins/chat-assets/lang/ar.json',
+        'plugins/mail-assets/lang/en.json',
+        'plugins/mail-assets/lang/ar.json',
+        'plugins/mail-assets/lang/fr.json'
+      ])
+    ).toEqual([
+      {
+        pattern: 'plugins/*-assets/lang/{locale}.json',
+        locales: ['ar', 'en', 'fr'],
+        files: 5
+      }
+    ])
+  })
+
+  it('joins nothing when the file names differ, or one place is found', () => {
+    expect(
+      combined([
+        'config/locales/en.yml',
+        'config/locales/ar.yml',
+        'config/locales/devise.en.yml',
+        'config/locales/devise.ar.yml'
+      ])
+    ).toEqual([])
+    expect(combined(['locales/en.json', 'locales/ar.json'])).toEqual([])
   })
 })
 
