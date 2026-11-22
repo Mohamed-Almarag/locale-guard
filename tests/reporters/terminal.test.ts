@@ -53,7 +53,7 @@ describe('renderTerminal', () => {
   it('counts existing issues without listing them', () => {
     const output = render([issue({ isNew: false })])
     expect(output).toBe(
-      '<green>✔ No new translation issues since the last commit.\n<dim>  1 existing issue is not shown. --all lists every issue.'
+      '<green>✓ No new translation issues since the last commit.\n<dim>  1 existing issue is not shown. --all lists every issue.'
     )
   })
 
@@ -74,6 +74,6 @@ describe('renderTerminal', () => {
     expect(render([issue({ severity: 'warning' })], false)).toContain(
       '<yellow>✖ 1 issue (1 warning)'
     )
-    expect(render([], false)).toBe('<green>✔ All translations are in sync.')
+    expect(render([], false)).toBe('<green>✓ All translations are in sync.')
   })
 })

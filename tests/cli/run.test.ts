@@ -52,7 +52,7 @@ describe('runCli', () => {
     const result = await cli(project())
     expect(result.code).toBe(0)
     expect(result.out).toContain(
-      '✔ No new translation issues since the last commit.'
+      '✓ No new translation issues since the last commit.'
     )
   })
 
@@ -117,7 +117,7 @@ describe('runCli', () => {
       const result = await cli(moved(), '--base', 'main')
       expect(result.code).toBe(0)
       expect(result.out).toContain(
-        '✔ No new translation issues compared with main.'
+        '✓ No new translation issues compared with main.'
       )
     })
 
