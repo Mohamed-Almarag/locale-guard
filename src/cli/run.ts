@@ -23,6 +23,7 @@ import {
   stagedFileSource
 } from './git.js'
 import { runInit } from './init.js'
+import type { SelectRequest } from './select.js'
 
 export interface CliIO {
   cwd: string
@@ -32,6 +33,8 @@ export interface CliIO {
   style: Style
   // Reads an answer, undefined when the input is not a terminal
   ask?: (question: string) => Promise<string>
+  // An arrow-key list, set with `ask`
+  select?: (request: SelectRequest) => Promise<number[]>
 }
 
 // Settings or usage problems, as ESLint does

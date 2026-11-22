@@ -45,6 +45,27 @@ export async function forkPoint(
   }
 }
 
+// Remote branches first, then local ones; none outside git or before a commit
+export async function branches(cwd: string): Promise<string[]> {
+  try {
+    const list = async (refs: string) => {
+      const { stdout } = await git(cwd, [
+        'for-each-ref',
+        '--format=%(refname:short)\t%(symref)',
+        refs
+      ])
+      return stdout
+        .split('\n')
+        .map((line) => line.split('\t'))
+        .filter(([name, symref]) => name && !symref)
+        .map(([name = '']) => name)
+    }
+    return [...(await list('refs/remotes')), ...(await list('refs/heads'))]
+  } catch {
+    return []
+  }
+}
+
 // `origin/main`, from the branch the remote checks out by default
 export async function defaultBranch(cwd: string): Promise<string | undefined> {
   try {

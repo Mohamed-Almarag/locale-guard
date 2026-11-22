@@ -18,8 +18,9 @@ import {
 import { localFileSource } from '../core/loaders/index.js'
 import { isLocaleCode } from '../core/locale-code.js'
 import { toGlob, validatePattern } from '../core/loaders/pattern.js'
-import { defaultBranch } from './git.js'
+import { branches, defaultBranch, resolveCommit } from './git.js'
 import type { CliIO } from './run.js'
+import type { SelectRequest } from './select.js'
 
 const INVALID = 2
 const MAX_LISTED_LOCALES = 6
@@ -71,11 +72,11 @@ interface Write {
 
 // Asks every question first and writes at the end, so stopping writes nothing
 export async function runInit(io: CliIO): Promise<number> {
-  if (!io.ask) {
+  if (!io.ask || !io.select) {
     io.err('--init asks questions, so run it in a terminal.')
     return INVALID
   }
-  const prompt = new Prompt(io.ask, io)
+  const prompt = new Prompt(io.ask, io.select, io)
   if (
     existsSync(join(io.cwd, CONFIG_FILE)) &&
     !(await prompt.confirm(
@@ -187,17 +188,21 @@ async function chooseFiles(
       return [only.pattern]
     }
   } else if (found.length > 1) {
-    const picked = await prompt.chooseSome(
-      'Locale files were found in more than one place. Which ones should be checked? Pick one number, or several such as 1,3.',
-      [
+    const picked = await prompt.select({
+      question: 'Which places should be checked?',
+      options: [
         ...found.map((f) => `${f.pattern} (${listed(f.locales)})`),
-        'All of them',
         'Another path, typed in'
       ],
-      found.length
-    )
-    if (picked[0] === found.length) return separate.map((f) => f.pattern)
-    if (picked[0] !== found.length + 1) {
+      several: {
+        checkable: found.length,
+        checked: [0],
+        // The combined place holds the same files as the separate ones
+        all: separate.map((_, i) => i),
+        labels: found.map((f) => f.pattern)
+      }
+    })
+    if (picked[0] !== found.length) {
       return picked.map((index) => found[index]?.pattern ?? '')
     }
   } else prompt.say('No locale files were found.')
@@ -344,16 +349,26 @@ async function planHooks(
 }
 
 async function chooseBranch(cwd: string, prompt: Prompt): Promise<string> {
-  const found = await defaultBranch(cwd)
-  if (
-    found &&
-    (await prompt.confirm(`Compare each push with ${found}?`, true))
-  ) {
-    return found
+  const question = 'Branch your pull requests go to (for example origin/main):'
+  const known = await branches(cwd)
+  if (known.length === 0) {
+    const typed = await prompt.text(question)
+    prompt.say(prompt.style('dim', `${typed} could not be checked with git.`))
+    return typed
   }
-  return prompt.text(
-    'Branch your pull requests go to (for example origin/main):'
+  // Without the remote's default branch, Enter leads to typing, not a guess
+  const found = known.indexOf((await defaultBranch(cwd)) ?? '')
+  const index = await prompt.choose(
+    'Which branch do your pull requests go to?',
+    [...known, 'Another branch, typed in'],
+    found === -1 ? known.length : found
   )
+  if (index < known.length) return known[index] ?? ''
+  for (;;) {
+    const typed = await prompt.text(question)
+    if ((await resolveCommit(cwd, typed)).ok) return typed
+    prompt.say(prompt.style('red', `No branch named ${typed} was found.`))
+  }
 }
 
 // The pre-commit glob skips the check when no locale file is staged
@@ -464,11 +479,16 @@ function listed(locales: string[]): string {
 class Prompt {
   constructor(
     private readonly ask: (question: string) => Promise<string>,
+    readonly select: (request: SelectRequest) => Promise<number[]>,
     private readonly io: CliIO
   ) {}
 
   say(text: string): void {
     this.io.out(text)
+  }
+
+  style(format: 'dim' | 'red', text: string): string {
+    return this.io.style(format, text)
   }
 
   async confirm(question: string, yes: boolean): Promise<boolean> {
@@ -483,55 +503,18 @@ class Prompt {
     }
   }
 
-  // The index of the option, `suggested` on Enter
+  // The index of the option; the cursor starts on `suggested`
   async choose(
     question: string,
     options: string[],
     suggested?: number
   ): Promise<number> {
-    this.say(question)
-    options.forEach((option, i) => this.say(`  ${i + 1}) ${option}`))
-    for (;;) {
-      const answer = (
-        await this.ask(
-          suggested === undefined ? 'Number: ' : `Number [${suggested + 1}]: `
-        )
-      ).trim()
-      if (!answer && suggested !== undefined) return suggested
-      const number = Number(answer)
-      if (Number.isInteger(number) && number >= 1 && number <= options.length) {
-        return number - 1
-      }
-      this.say(`Type a number from 1 to ${options.length}.`)
-    }
-  }
-
-  // Indexes of the options; one from `alone` on is never taken with others
-  async chooseSome(
-    question: string,
-    options: string[],
-    alone: number
-  ): Promise<number[]> {
-    this.say(question)
-    options.forEach((option, i) => this.say(`  ${i + 1}) ${option}`))
-    for (;;) {
-      const numbers = (await this.ask('Number: '))
-        .split(',')
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .map(Number)
-      const valid = numbers.every(
-        (n) => Number.isInteger(n) && n >= 1 && n <= options.length
-      )
-      const picked = [...new Set(numbers.map((n) => n - 1))]
-      if (valid && picked.length === 1) return picked
-      if (valid && picked.length > 1 && picked.every((i) => i < alone)) {
-        return picked
-      }
-      this.say(
-        `Type a number from 1 to ${options.length}, or several from 1 to ${alone} such as 1,3.`
-      )
-    }
+    const [index = 0] = await this.select({
+      question,
+      options,
+      ...(suggested === undefined ? {} : { start: suggested })
+    })
+    return index
   }
 
   async text(question: string, empty = false): Promise<string> {

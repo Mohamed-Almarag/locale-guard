@@ -3,11 +3,20 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { runCli } from '../../src/cli/run.js'
+import { Selection } from '../../src/cli/select.js'
 import { json } from '../helpers.js'
 import { folder, git, repo } from './repo.js'
 
-// Answers in order; a question with no answer left fails the run
-async function init(cwd: string, answers: string[], argv = ['--init']) {
+const plain = (_: unknown, text: string) => text
+const ENTER = ['return']
+const down = (n: number) => [...Array<string>(n).fill('down'), 'return']
+
+// Answers in order, keys for a list; a question with no answer left fails the run
+async function init(
+  cwd: string,
+  answers: (string | string[])[],
+  argv = ['--init']
+) {
   const out: string[] = []
   const err: string[] = []
   const asked: string[] = []
@@ -16,12 +25,31 @@ async function init(cwd: string, answers: string[], argv = ['--init']) {
     version: '1.2.3',
     out: (text) => out.push(text),
     err: (text) => err.push(text),
-    style: (_, text) => text,
+    style: plain,
     ask: async (question) => {
       asked.push(question)
       const answer = answers.shift()
-      if (answer === undefined) throw new Error(`No answer for: ${question}`)
+      if (typeof answer !== 'string') {
+        throw new Error(`No answer for: ${question}`)
+      }
       return answer
+    },
+    select: async (request) => {
+      asked.push(request.question)
+      const keys = answers.shift()
+      if (!Array.isArray(keys)) {
+        throw new Error(`No keys for: ${request.question}`)
+      }
+      const selection = new Selection(request)
+      out.push(selection.lines(plain).join('\n'))
+      for (const name of keys) {
+        if (selection.press({ name }) === 'answered') {
+          out.push(selection.answered(plain))
+          return selection.result
+        }
+        out.push(selection.lines(plain).join('\n'))
+      }
+      throw new Error(`Not answered: ${request.question}`)
     }
   })
   return { code, out: out.join('\n'), err: err.join('\n'), asked, answers }
@@ -68,17 +96,22 @@ describe('--init', () => {
 
   it('confirms what it finds with Enter and writes the settings', async () => {
     const root = vueProject()
-    const result = await init(root, ['', '', '', '', ''])
+    const result = await init(root, ['', '', ENTER, '', ''])
     expect(result.code).toBe(0)
     expect(result.asked).toEqual([
       'Read the messages as vue-i18n, found in package.json? [Y/n] ',
       'Check locales/{locale}.json (ar, en)? [Y/n] ',
-      'Number [2]: ',
+      'Which locale do the others translate from?',
       'Add a GitHub Action that checks each pull request? [y/N] ',
       'No Husky or Lefthook was found. Show how to check each commit and push with them? [y/N] '
     ])
     expect(result.out).toContain(
-      'Which locale do the others translate from?\n  1) ar\n  2) en'
+      '? Which locale do the others translate from? (↑↓ to move, Enter to confirm)\n' +
+        '  ar\n' +
+        '❯ en'
+    )
+    expect(result.out).toContain(
+      '✓ Which locale do the others translate from? en'
     )
     expect(read(root, '.localeguard.yml')).toBe(
       'format: vue-i18n\nbase-locale: en\nfiles: locales/{locale}.json\n'
@@ -101,7 +134,7 @@ describe('--init', () => {
     expect(kept.out).toBe('Nothing was written.')
     expect(read(root, '.localeguard.yml')).toBe('files: old/{locale}.json\n')
 
-    const replaced = await init(root, ['y', '', '', '', '', ''])
+    const replaced = await init(root, ['y', '', '', ENTER, '', ''])
     expect(replaced.code).toBe(0)
     expect(read(root, '.localeguard.yml')).toContain(
       'files: locales/{locale}.json'
@@ -110,7 +143,7 @@ describe('--init', () => {
 
   it('asks for the library when package.json names none, or two that differ', async () => {
     const none = folder(LOCALES)
-    const picked = await init(none, ['3', '', '', '', ''])
+    const picked = await init(none, [down(2), '', ENTER, '', ''])
     expect(picked.out).toContain(
       'No translation library was found in package.json. Which one reads your locale files?'
     )
@@ -123,8 +156,8 @@ describe('--init', () => {
       }),
       ...LOCALES
     })
-    const chosen = await init(mixed, ['2', '', '', '', ''])
-    expect(chosen.out).toContain('  1) vue-i18n\n  2) i18next')
+    const chosen = await init(mixed, [down(1), '', ENTER, '', ''])
+    expect(chosen.out).toContain('❯ vue-i18n\n  i18next')
     expect(read(mixed, '.localeguard.yml')).toContain('format: i18next')
   })
 
@@ -135,26 +168,37 @@ describe('--init', () => {
       }),
       ...LOCALES
     })
-    const result = await init(root, ['', '', '', '', ''])
+    const result = await init(root, ['', '', ENTER, '', ''])
     expect(result.asked[0]).toBe(
       'Read the messages as vue-i18n, found in package.json? [Y/n] '
     )
   })
 
-  it('lets you pick one place, all of them, or a typed path', async () => {
+  it('checks the first place, and takes another one or all of them with a', async () => {
     const files = {
       'messages/en.json': json({ a: 'A' }),
       'messages/ar.json': json({ a: 'أ' }),
       'messages/fr.json': json({ a: 'A' })
     }
-    const all = vueProject(files)
-    const result = await init(all, ['', '3', '', '', ''])
+    const first = vueProject(files)
+    const result = await init(first, ['', ENTER, ENTER, '', ''])
     expect(result.out).toContain(
-      'Locale files were found in more than one place. Which ones should be checked? Pick one number, or several such as 1,3.\n' +
-        '  1) messages/{locale}.json (ar, en, fr)\n' +
-        '  2) locales/{locale}.json (ar, en)\n' +
-        '  3) All of them\n' +
-        '  4) Another path, typed in'
+      '? Which places should be checked? (↑↓ to move, Space to pick, a for all, Enter to confirm)\n' +
+        '❯ ◉ messages/{locale}.json (ar, en, fr)\n' +
+        '  ◯ locales/{locale}.json (ar, en)\n' +
+        '    Another path, typed in'
+    )
+    expect(result.out).toContain(
+      '✓ Which places should be checked? messages/{locale}.json'
+    )
+    expect(read(first, '.localeguard.yml')).toContain(
+      'files: messages/{locale}.json'
+    )
+
+    const all = vueProject(files)
+    const both = await init(all, ['', ['a', 'return'], ENTER, '', ''])
+    expect(both.out).toContain(
+      '✓ Which places should be checked? messages/{locale}.json, locales/{locale}.json'
     )
     expect(parse(read(all, '.localeguard.yml'))).toEqual({
       format: 'vue-i18n',
@@ -163,7 +207,7 @@ describe('--init', () => {
     })
 
     const one = vueProject(files)
-    await init(one, ['', '2', '', '', ''])
+    await init(one, ['', ['space', 'down', 'space', 'return'], ENTER, '', ''])
     expect(read(one, '.localeguard.yml')).toContain(
       'files: locales/{locale}.json'
     )
@@ -179,7 +223,7 @@ describe('--init', () => {
       'i18n/main.json',
       'i18n/{locale}.json',
       'i18n/main-{locale}.json',
-      '',
+      ENTER,
       '',
       ''
     ])
@@ -196,7 +240,7 @@ describe('--init', () => {
     )
   })
 
-  it('takes several places by their numbers, but All of them alone', async () => {
+  it('takes several places with Space, and asks for one at least', async () => {
     const root = vueProject({
       'messages/en.json': json({ a: 'A' }),
       'messages/ar.json': json({ a: 'أ' }),
@@ -204,9 +248,17 @@ describe('--init', () => {
       'extra/en.json': json({ b: 'B' }),
       'extra/ar.json': json({ b: 'ب' })
     })
-    const result = await init(root, ['', '1,4', '2,3', '', '', '', ''])
+    const result = await init(root, [
+      '',
+      ['space', 'return', 'down', 'space', 'down', 'space', 'return'],
+      ENTER,
+      '',
+      ''
+    ])
     expect(result.out).toContain(
-      'Type a number from 1 to 5, or several from 1 to 3 such as 1,3.'
+      '  ◯ locales/{locale}.json (ar, en)\n' +
+        '    Another path, typed in\n' +
+        'Pick at least one place with Space.'
     )
     expect(parse(read(root, '.localeguard.yml'))).toEqual({
       format: 'vue-i18n',
@@ -223,11 +275,11 @@ describe('--init', () => {
       'i18n/locales/fr.yml': 'a: A\n'
     })
     const result = await init(root, [
-      '10',
+      down(9),
       'n',
       'core/locales/{locale}.yml, i18n/x/{locale}.yml',
       'core/locales/{locale}.yml, i18n/locales/{locale}.yml',
-      '',
+      ENTER,
       '',
       ''
     ])
@@ -249,7 +301,7 @@ describe('--init', () => {
       'lang/main-pt-BR.json': json({ a: 'A' })
     }
     const root = folder(files)
-    const result = await init(root, ['10', '', '', 'x', 'de', '', ''])
+    const result = await init(root, [down(9), '', '', 'x', 'de', '', ''])
     expect(result.asked).toContain(
       'lang/main.json has no locale code in its name. Is it the file the others translate from? [Y/n] '
     )
@@ -262,7 +314,7 @@ describe('--init', () => {
     })
 
     const other = folder(files)
-    await init(other, ['10', '', 'n', '1', '', ''])
+    await init(other, [down(9), '', 'n', ENTER, '', ''])
     expect(parse(read(other, '.localeguard.yml'))).toEqual({
       format: 'json',
       'base-locale': 'ar',
@@ -278,30 +330,34 @@ describe('--init', () => {
       'plugins/mail-assets/lang/en.json': json({ b: 'B' }),
       'plugins/mail-assets/lang/ar.json': json({ b: 'ب' })
     })
-    const result = await init(root, ['10', '3', '', '', ''])
+    const result = await init(root, [
+      down(9),
+      ['space', 'down', 'down', 'space', 'return'],
+      ENTER,
+      '',
+      ''
+    ])
     expect(result.out).toContain(
-      '  1) plugins/chat-assets/lang/{locale}.json (ar, en)\n' +
-        '  2) plugins/mail-assets/lang/{locale}.json (ar, en)\n' +
-        '  3) plugins/*-assets/lang/{locale}.json (ar, en)\n' +
-        '  4) All of them\n'
+      '❯ ◉ plugins/chat-assets/lang/{locale}.json (ar, en)\n' +
+        '  ◯ plugins/mail-assets/lang/{locale}.json (ar, en)\n' +
+        '  ◯ plugins/*-assets/lang/{locale}.json (ar, en)\n' +
+        '    Another path, typed in'
     )
     expect(read(root, '.localeguard.yml')).toContain(
       'files: plugins/*-assets/lang/{locale}.json'
     )
   })
 
-  it('suggests no base locale without en, and asks again on a wrong answer', async () => {
+  it('starts on the first locale without en, and asks again on a wrong answer', async () => {
     const root = folder({
       'package.json': '{}',
       'locales/ar.json': json({ a: 'أ' }),
       'locales/fr.json': json({ a: 'A' })
     })
-    const result = await init(root, ['12', '10', 'x', '', '', '1', 'n', ''])
+    const result = await init(root, [down(9), 'x', '', ENTER, 'n', ''])
     expect(result.code).toBe(0)
-    expect(result.out).toContain('Type a number from 1 to 10.')
     expect(result.out).toContain('Type y or n.')
-    expect(result.out).toContain('Type a number from 1 to 2.')
-    expect(result.asked).toContain('Number: ')
+    expect(result.out).toContain('❯ ar\n  fr')
     expect(read(root, '.localeguard.yml')).toBe(
       'format: json\nbase-locale: ar\nfiles: locales/{locale}.json\n'
     )
@@ -309,7 +365,7 @@ describe('--init', () => {
 
   it('writes the Action, but never over a workflow that is there', async () => {
     const root = vueProject()
-    await init(root, ['', '', '', 'y', ''])
+    await init(root, ['', '', ENTER, 'y', ''])
     expect(read(root, '.github/workflows/locale-guard.yml')).toBe(
       [
         'name: Translations',
@@ -334,7 +390,7 @@ describe('--init', () => {
       '.github/workflows/ci.yml':
         'steps:\n  - uses: mohamed-almarag/locale-guard@v1\n'
     })
-    const result = await init(used, ['', '', '', ''])
+    const result = await init(used, ['', '', ENTER, ''])
     expect(result.asked).not.toContain(
       'Add a GitHub Action that checks each pull request? [y/N] '
     )
@@ -345,7 +401,7 @@ describe('--init', () => {
     const taken = vueProject({
       '.github/workflows/locale-guard.yml': 'name: Mine\n'
     })
-    const kept = await init(taken, ['', '', '', 'y', ''])
+    const kept = await init(taken, ['', '', ENTER, 'y', ''])
     expect(kept.out).toContain(
       '.github/workflows/locale-guard.yml is already there, so it was left as it is.'
     )
@@ -360,17 +416,28 @@ describe('--init', () => {
       ...LOCALES,
       '.husky/pre-commit': 'npm test\n'
     })
+    git(root, 'update-ref', 'refs/remotes/origin/dev', 'HEAD')
+    git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
     git(
       root,
       'symbolic-ref',
       'refs/remotes/origin/HEAD',
       'refs/remotes/origin/main'
     )
-    const result = await init(root, ['', '', '', '', 'y', ''])
+    const result = await init(root, ['', '', ENTER, '', 'y', ENTER])
     expect(result.asked).toContain(
       'Add Husky hooks that check each commit and push? [y/N] '
     )
-    expect(result.asked).toContain('Compare each push with origin/main? [Y/n] ')
+    expect(result.out).toContain(
+      '? Which branch do your pull requests go to? (↑↓ to move, Enter to confirm)\n' +
+        '  origin/dev\n' +
+        '❯ origin/main\n' +
+        '  main\n' +
+        '  Another branch, typed in'
+    )
+    expect(result.out).toContain(
+      '✓ Which branch do your pull requests go to? origin/main'
+    )
     expect(read(root, '.husky/pre-commit')).toBe(
       'npm test\nnpx locale-guard-cli --staged\n'
     )
@@ -389,10 +456,11 @@ describe('--init', () => {
       '.husky/pre-commit': 'npx locale-guard-cli --staged\n',
       '.husky/pre-push': 'npx locale-guard-cli --base origin/dev\n'
     })
-    const result = await init(root, ['', '', '', '', 'y', 'origin/dev'])
+    const result = await init(root, ['', '', ENTER, '', 'y', 'origin/dev'])
     expect(result.asked).toContain(
       'Branch your pull requests go to (for example origin/main): '
     )
+    expect(result.out).toContain('origin/dev could not be checked with git.')
     expect(result.out).toContain(
       '.husky/pre-commit already runs locale-guard-cli, so it was left as it is.'
     )
@@ -401,9 +469,40 @@ describe('--init', () => {
     )
   })
 
+  it('starts on the typed line without the default branch, and asks again for one git does not know', async () => {
+    const root = repo({
+      'package.json': JSON.stringify({ dependencies: { 'vue-i18n': '1' } }),
+      ...LOCALES
+    })
+    const result = await init(root, [
+      '',
+      '',
+      ENTER,
+      '',
+      'y',
+      ENTER,
+      'y',
+      'main'
+    ])
+    expect(result.out).toContain(
+      '? Which branch do your pull requests go to? (↑↓ to move, Enter to confirm)\n' +
+        '  main\n' +
+        '❯ Another branch, typed in'
+    )
+    expect(result.out).toContain('No branch named y was found.')
+    expect(
+      result.asked.filter(
+        (q) =>
+          q === 'Branch your pull requests go to (for example origin/main): '
+      )
+    ).toHaveLength(2)
+    expect(result.out).toContain('  npx locale-guard-cli --base main\n')
+    expect(result.answers).toEqual([])
+  })
+
   it('adds Lefthook hooks to a file without them, with the files glob', async () => {
     const root = vueProject({ 'lefthook.yml': 'output:\n  - summary\n' })
-    const result = await init(root, ['', '', '', '', 'y', 'origin/main'])
+    const result = await init(root, ['', '', ENTER, '', 'y', 'origin/main'])
     const text = read(root, 'lefthook.yml')
     expect(text).toBe(
       [
@@ -432,7 +531,7 @@ describe('--init', () => {
   it('prints the Lefthook lines when the file has those hooks already', async () => {
     const before = 'pre-commit:\n  jobs:\n    - run: npm test\n'
     const root = vueProject({ 'lefthook.yml': before })
-    const result = await init(root, ['', '', '', '', 'y', 'origin/main'])
+    const result = await init(root, ['', '', ENTER, '', 'y', 'origin/main'])
     expect(read(root, 'lefthook.yml')).toBe(before)
     expect(result.out).toContain(
       'lefthook.yml already has pre-commit or pre-push hooks, or is not YAML, so it was left as it is. Add these lines to it:'
@@ -442,7 +541,7 @@ describe('--init', () => {
 
   it('prints both examples without Husky or Lefthook, and writes none', async () => {
     const root = vueProject()
-    const result = await init(root, ['', '', '', '', 'y', 'origin/main'])
+    const result = await init(root, ['', '', ENTER, '', 'y', 'origin/main'])
     expect(result.out).toContain(
       'With Husky, add this line to .husky/pre-commit:\n\n' +
         '  npx locale-guard-cli --staged\n\n' +
