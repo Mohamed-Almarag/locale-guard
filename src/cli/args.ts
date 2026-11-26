@@ -135,4 +135,4 @@ Settings (same as the Action inputs):
 Exit codes: 0 passed, 1 issues failed the run, 2 the settings or the
 command are not valid.
 
-Docs: https://github.com/Mohamed-Almarag/locale-guard`
+Docs: https://www.npmjs.com/package/locale-guard-cli`
