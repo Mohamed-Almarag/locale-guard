@@ -4,6 +4,61 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - Unreleased
+
+### Added
+
+- `--init` in the CLI asks a few questions and writes `.localeguard.yml`. It
+  finds the library in `package.json` and the locale files by their locale
+  codes, and when it finds several places you can pick one or more of them. If
+  you say yes, it also writes a GitHub Action that checks each pull request, and
+  git hooks for Husky or Lefthook that check each commit and push. For the
+  hooks, you pick the branch your pull requests go to from the branches git
+  knows, or type its name, and a typed name is checked with git. Every question
+  comes first and the files are written at the end, and it never replaces a
+  workflow or a hook.
+- `--suggest-ignore-values` in the CLI lists the values behind the
+  `untranslated` warnings, so you can review them and add the right ones to
+  `ignore-values`. A value that no locale translates is listed as it is, and a
+  value that some locales translate is commented out, because it most likely
+  needs translation. With `--output`, it writes the list to a file. It never
+  edits `.localeguard.yml`.
+- When there is no `.localeguard.yml` and no `--files`, the CLI says that
+  `--init` can find the locale files and write the file.
+
+### Changed
+
+- `--base main` in the CLI compares with the commit where your branch started
+  from `main`, the same as a pull request, instead of the latest commit on
+  `main`. Without a shared history, or in a shallow clone, it compares with
+  `main` itself and says so.
+- The README and the npm page explain every CLI option, `--init` and
+  `--suggest-ignore-values`. The Docs link in `--help` opens the npm page.
+- The CLI report marks a clean run with `✓` instead of `✔`, which some terminals
+  showed without its color or the space after it.
+- Updated `@formatjs/icu-messageformat-parser` to 3.5.22 and
+  `@intlify/message-compiler` to 11.4.17, and the build to rollup 4.68.4.
+- Updated the development tools: eslint 10.15.0,
+  `@typescript-eslint/eslint-plugin` 8.73.0, prettier 3.10.1, vitest 5.1.0 and
+  tslib 2.9.1.
+
+### Fixed
+
+- In JSON files wrapped in their locale key, as i18n-js writes Rails messages,
+  `%{count}` in a plural form whose base text has no count was reported as an
+  unexpected placeholder. i18n-js passes `count` to every plural form, so it is
+  accepted now.
+- An empty `ignore-keys`, `ignore-locales`, `ignore-values` or `disable-checks`
+  in `.localeguard.yml`, a key with nothing under it, stopped the run with a
+  settings error. It is read as an empty list now, the same as an empty action
+  input.
+- A list setting that is not valid said "expected true or false". It now says
+  "expected a list, or text separated by commas", and a text setting that is not
+  valid says "expected text".
+- In Rails projects with several files per locale, a missing key could point to
+  its parent in another file of that locale. It now points to the parent in the
+  file the key is reported in.
+
 ## [1.3.2] - 2026-10-26
 
 ### Security
@@ -190,6 +245,7 @@ First release.
 - `fail-on`, `fail-on-existing`, `ignore-keys`, `ignore-locales`,
   `ignore-values` and `disable-checks`.
 
+[1.4.0]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.4.0
 [1.3.2]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.3.2
 [1.3.1]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.3.1
 [1.3.0]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.3.0
