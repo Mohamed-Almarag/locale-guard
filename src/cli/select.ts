@@ -130,18 +130,19 @@ export function selectInTerminal(
 ): Promise<number[]> {
   const { stdin, stdout } = process
   const selection = new Selection(request)
-  let rows = 0
+  let shown: string[] = []
   const draw = (lines: string[]): void => {
-    const up = rows > 0 ? `\x1b[${rows}A` : ''
-    stdout.write(`${up}\r\x1b[J${lines.join('\n')}\n`)
-    // A line longer than the terminal takes more than one row
+    // Counted with the width now, as the terminal may have been resized
     const width = stdout.columns || 80
-    rows = lines.reduce(
+    const rows = shown.reduce(
       (sum, line) =>
         sum +
         Math.max(1, Math.ceil(stripVTControlCharacters(line).length / width)),
       0
     )
+    const up = rows > 0 ? `\x1b[${rows}A` : ''
+    stdout.write(`${up}\r\x1b[J${lines.join('\n')}\n`)
+    shown = lines
   }
 
   return new Promise((resolve) => {
