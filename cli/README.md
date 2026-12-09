@@ -13,7 +13,13 @@ Listed in the official docs of
 [i18next](https://www.i18next.com/overview/plugins-and-utils) and
 [vue-i18n](https://github.com/intlify/vue-i18n/blob/master/docs/ecosystem/tools.md#locale-guard).
 
-<img src="https://raw.githubusercontent.com/Mohamed-Almarag/locale-guard/main/docs/images/demo-cli.gif" alt="locale-guard-cli in a terminal: it lists nine issues in the changed files, saves the same report as locale-guard-report.md, and stops a commit from a Husky pre-commit hook" width="800">
+<img src="https://raw.githubusercontent.com/Mohamed-Almarag/locale-guard/main/docs/images/demo-cli.gif" alt="locale-guard-cli in a terminal: --init asks a few questions and writes the settings, a run lists the issues in the changed files, the report is saved as locale-guard-report.md, a Lefthook pre-commit hook stops a commit, and --suggest-ignore-values lists a value to review" width="800">
+
+The CLI on the same Nuxt demo: `--init` sets it up, a run lists what you
+changed, `--output` saves the report as Markdown, a Lefthook pre-commit hook
+stops the commit, and `--suggest-ignore-values` lists the values to review. To
+pause it, watch
+[the video on GitHub](https://github.com/Mohamed-Almarag/locale-guard#readme).
 
 ```bash
 npx locale-guard-cli --init

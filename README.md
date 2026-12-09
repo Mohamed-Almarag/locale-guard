@@ -20,7 +20,11 @@ Listed in the official docs of
 
 <img src="docs/images/demo-action.gif" alt="Locale Guard on a Nuxt pull request: the comment with six errors and three warnings, then an annotation on the Arabic file" width="800">
 
-<img src="docs/images/demo-cli.gif" alt="locale-guard-cli in a terminal: it lists nine issues in the changed files, saves the same report as locale-guard-report.md, and stops a commit from a Husky pre-commit hook" width="800">
+https://github.com/user-attachments/assets/53ba477c-1fab-485c-95dc-ac81b967282b
+
+The CLI on the same Nuxt demo: `--init` sets it up, a run lists what you
+changed, `--output` saves the report as Markdown, a Lefthook pre-commit hook
+stops the commit, and `--suggest-ignore-values` lists the values to review.
 
 <img src="docs/images/hero.png" alt="Left: a German checkout page showing the raw key checkout.coupon.invalid. Right: the Locale Guard comment on the pull request reporting that key as missing in ar and de, with a copy-paste block" width="800">
 
