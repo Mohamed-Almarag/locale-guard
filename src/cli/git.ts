@@ -32,6 +32,55 @@ export async function resolveCommit(cwd: string, ref: string): Promise<Commit> {
   }
 }
 
+// Where HEAD branched from the commit, undefined without a shared history
+export async function forkPoint(
+  cwd: string,
+  sha: string
+): Promise<string | undefined> {
+  try {
+    const { stdout } = await git(cwd, ['merge-base', 'HEAD', sha])
+    return stdout.trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
+// Remote branches first, then local ones; none outside git or before a commit
+export async function branches(cwd: string): Promise<string[]> {
+  try {
+    const list = async (refs: string) => {
+      const { stdout } = await git(cwd, [
+        'for-each-ref',
+        '--format=%(refname:short)\t%(symref)',
+        refs
+      ])
+      return stdout
+        .split('\n')
+        .map((line) => line.split('\t'))
+        .filter(([name, symref]) => name && !symref)
+        .map(([name = '']) => name)
+    }
+    return [...(await list('refs/remotes')), ...(await list('refs/heads'))]
+  } catch {
+    return []
+  }
+}
+
+// `origin/main`, from the branch the remote checks out by default
+export async function defaultBranch(cwd: string): Promise<string | undefined> {
+  try {
+    const { stdout } = await git(cwd, [
+      'symbolic-ref',
+      '--quiet',
+      '--short',
+      'refs/remotes/origin/HEAD'
+    ])
+    return stdout.trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
 // Files of a commit, with paths relative to cwd as in the working tree
 export async function commitFileSource(
   cwd: string,

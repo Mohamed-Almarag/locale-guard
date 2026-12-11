@@ -128,11 +128,12 @@ export function expectedFile(
     : (target.files[0]?.path ?? '')
 }
 
-// The closest existing parent of a missing key
-export function anchorFor(locale: Locale, key: string): Position {
+// The closest existing parent of a missing key, in the file it is reported in
+export function anchorFor(locale: Locale, key: string, file: string): Position {
+  const nodes = locale.fileNodes.get(file)
   const parts = key.split('.')
   for (let length = parts.length - 1; length > 0; length--) {
-    const node = locale.nodes.get(parts.slice(0, length).join('.'))
+    const node = nodes?.get(parts.slice(0, length).join('.'))
     if (node) return { line: node.line, column: node.column }
   }
   return { line: 1, column: 1 }

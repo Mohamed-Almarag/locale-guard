@@ -42093,7 +42093,7 @@ function describePlainMessage(source) {
 }
 
 /*!
-  * shared v11.4.16
+  * shared v11.4.26
   * (c) 2026 kazuya kawaguchi
   * Released under the MIT License.
   */
@@ -42120,7 +42120,7 @@ const assign = Object.assign;
 const isObject$1 = (val) => val !== null && typeof val === 'object';
 
 /*!
-  * message-compiler v11.4.16
+  * message-compiler v11.4.26
   * (c) 2026 kazuya kawaguchi
   * Released under the MIT License.
   */
@@ -42267,7 +42267,7 @@ function createScanner$1(str) {
 }
 
 const EOF = undefined;
-const DOT = '.';
+const TAB = '\t';
 const LITERAL_DELIMITER = "'";
 const ERROR_DOMAIN$3 = 'tokenizer';
 function createTokenizer(source, options = {}) {
@@ -42716,32 +42716,30 @@ function createTokenizer(source, options = {}) {
         }
         return name;
     }
+    // LinkedKeyChar ::= AnyChar - LinkedKeySpecialChar (spec/syntax.ebnf)
+    function isLinkedKeyChar(ch) {
+        return !(ch === "{" /* TokenChars.BraceLeft */ ||
+            ch === "@" /* TokenChars.LinkedAlias */ ||
+            ch === "|" /* TokenChars.Pipe */ ||
+            ch === "(" /* TokenChars.ParenLeft */ ||
+            ch === ")" /* TokenChars.ParenRight */ ||
+            ch === CHAR_SP ||
+            ch === TAB ||
+            ch === CHAR_LF);
+    }
     function readLinkedRefer(scnr) {
-        const fn = (buf) => {
-            const ch = scnr.currentChar();
-            if (ch === "{" /* TokenChars.BraceLeft */ ||
-                ch === "@" /* TokenChars.LinkedAlias */ ||
-                ch === "|" /* TokenChars.Pipe */ ||
-                ch === "(" /* TokenChars.ParenLeft */ ||
-                ch === ")" /* TokenChars.ParenRight */ ||
-                !ch) {
-                return buf;
-            }
-            else if (ch === CHAR_SP) {
-                return buf;
-            }
-            else if (ch === CHAR_LF || ch === DOT) {
-                buf += ch;
-                scnr.next();
-                return fn(buf);
-            }
-            else {
-                buf += ch;
-                scnr.next();
-                return fn(buf);
-            }
-        };
-        return fn('');
+        // A tab right after `:` has been read into the key, and the key path resolver ignores it.
+        // Skip it, so that the key does not end before it starts.
+        while (scnr.currentChar() === TAB) {
+            scnr.next();
+        }
+        let buf = '';
+        let ch;
+        while ((ch = scnr.currentChar()) && isLinkedKeyChar(ch)) {
+            buf += ch;
+            scnr.next();
+        }
+        return buf;
     }
     function readPlural(scnr) {
         skipSpaces(scnr);
@@ -43256,9 +43254,9 @@ function getTokenCaption(token) {
 
 // Mirrors NodeTypes, a `const enum` that `isolatedModules` cannot import
 const PLURAL = 1;
-const TEXT = 3;
+const TEXT$1 = 3;
 const NAMED = 4;
-const LIST = 5;
+const LIST$1 = 5;
 const LINKED = 6;
 const LINKED_KEY = 7;
 const LITERAL = 9;
@@ -43290,14 +43288,14 @@ function describeVueMessage(source) {
         let text = '';
         for (const item of message.items) {
             switch (item.type) {
-                case TEXT:
+                case TEXT$1:
                 case LITERAL:
                     text += item.value ?? '';
                     break;
                 case NAMED:
                     placeholders.push(`{${item.key}}`);
                     break;
-                case LIST:
+                case LIST$1:
                     placeholders.push(`{${item.index}}`);
                     break;
                 case LINKED: {
@@ -43310,7 +43308,7 @@ function describeVueMessage(source) {
                     else if (key.type === NAMED) {
                         placeholders.push(`@:{${key.key}}`);
                     }
-                    else if (key.type === LIST) {
+                    else if (key.type === LIST$1) {
                         placeholders.push(`@:{${key.index}}`);
                     }
                     break;
@@ -43491,6 +43489,11 @@ function neededForms(code, ordinal) {
     const locale = pluralLocale(code);
     return locale ? requiredCategories(locale, ordinal) : undefined;
 }
+// `items.one` when the base has `items.other`, in any file type
+function isNestedForm(base, key) {
+    const child = NESTED.exec(key);
+    return !!child && base.entries.has(`${child[1]}.other`);
+}
 function parse$3(key, nested) {
     const found = [];
     const suffix = SUFFIX.exec(key);
@@ -43604,11 +43607,12 @@ function expectedFile(target, base, key) {
         ? replaceLocale(baseFile.path, base.code, target.code)
         : (target.files[0]?.path ?? '');
 }
-// The closest existing parent of a missing key
-function anchorFor(locale, key) {
+// The closest existing parent of a missing key, in the file it is reported in
+function anchorFor(locale, key, file) {
+    const nodes = locale.fileNodes.get(file);
     const parts = key.split('.');
     for (let length = parts.length - 1; length > 0; length--) {
-        const node = locale.nodes.get(parts.slice(0, length).join('.'));
+        const node = nodes?.get(parts.slice(0, length).join('.'));
         if (node)
             return { line: node.line, column: node.column };
     }
@@ -43810,7 +43814,7 @@ const missingKeys = (context) => {
 function missing(target, base, key, baseEntry) {
     const file = expectedFile(target, base, baseEntry.key);
     const anchor = target.files.some((f) => f.path === file)
-        ? anchorFor(target, key)
+        ? anchorFor(target, key, file)
         : { line: undefined, column: undefined };
     return {
         check: 'missing-keys',
@@ -43867,6 +43871,13 @@ const placeholderMismatch = (context) => {
                 const want = expected.placeholders.filter(comparable);
                 missing = want.filter((p) => !have.includes(p));
                 unexpected = have.filter((p) => !want.includes(p));
+                // i18n-js passes `count` to every Rails plural form
+                if (plurals &&
+                    !form &&
+                    entry.value.includes('%{count}') &&
+                    isNestedForm(context.base, key)) {
+                    unexpected = unexpected.filter((p) => p !== '{count}');
+                }
             }
             if (missing.length === 0 && unexpected.length === 0)
                 continue;
@@ -53997,6 +54008,9 @@ function handleCodecTxResult(left, value, nextSchema, ctx) {
     }
     return nextSchema._zod.run({ value, issues: left.issues }, ctx);
 }
+const $ZodPreprocess = /*@__PURE__*/ $constructor("$ZodPreprocess", (inst, def) => {
+    $ZodPipe.init(inst, def);
+});
 const $ZodReadonly = /*@__PURE__*/ $constructor("$ZodReadonly", (inst, def) => {
     $ZodType.init(inst, def);
     defineLazyInternal(inst, "propValues", (zod) => zod.def.innerType._zod.propValues);
@@ -56919,6 +56933,10 @@ const ZodCodec = /*@__PURE__*/ $constructor("ZodCodec", (inst, def) => {
     ZodPipe.init(inst, def);
     $ZodCodec.init(inst, def);
 });
+const ZodPreprocess = /*@__PURE__*/ $constructor("ZodPreprocess", (inst, def) => {
+    ZodPipe.init(inst, def);
+    $ZodPreprocess.init(inst, def);
+});
 const ZodReadonly = /*@__PURE__*/ $constructor("ZodReadonly", (inst, def) => {
     $ZodReadonly.init(inst, def);
     ZodType.init(inst, def);
@@ -56949,6 +56967,14 @@ const stringbool = (...args) => _stringbool({
     Boolean: ZodBoolean,
     String: ZodString,
 }, ...args);
+// preprocess
+function preprocess(fn, schema) {
+    return new ZodPreprocess({
+        type: "pipe",
+        in: transform(fn),
+        out: schema,
+    });
+}
 
 // A `*` in the path becomes the namespace: `locales/{locale}/*.json`
 const LOCALE = '{locale}';
@@ -57054,27 +57080,33 @@ const FRAMEWORKS = {
     nextjs: 'next-intl or next-i18next',
     react: 'react-intl or react-i18next'
 };
-const list = union([array(string()), string()])
+const LIST = 'expected a list, or text separated by commas';
+const TEXT = 'expected text';
+const list = union([array(string()), string()], { error: LIST })
     .transform((value) => (Array.isArray(value) ? value : value.split(/[\n,]/))
     .map((item) => item.trim())
     .filter(Boolean));
 // A line can hold commas ("Visa, Mastercard, Amex"), so it is kept whole and split
-const valueList = union([array(string()), string()])
+const valueList = union([array(string()), string()], { error: LIST })
     .transform((value) => {
     const values = Array.isArray(value)
         ? value
         : value.split('\n').flatMap((line) => [line, ...line.split(',')]);
     return [...new Set(values.map((item) => item.trim()).filter(Boolean))];
 });
-const flag = union([boolean(), stringbool()]);
+// A key with nothing under it is an empty list, as an empty Action input is
+const orNone = (schema) => preprocess((value) => (value === null ? [] : value), schema);
+const flag = union([boolean(), stringbool()], {
+    error: 'expected true or false'
+});
 const settings = strictObject({
-    format: string()
+    format: string({ error: TEXT })
         .trim()
         .toLowerCase()
         .pipe(_enum(Object.keys(FORMATS)))
         .default('json')
         .transform((name) => FORMATS[name]),
-    'base-locale': string().trim().min(1).default('en'),
+    'base-locale': string({ error: TEXT }).trim().min(1).default('en'),
     files: list
         .refine((patterns) => patterns.length > 0, 'at least one pattern is required')
         .superRefine((patterns, ctx) => {
@@ -57085,7 +57117,7 @@ const settings = strictObject({
         }
     }),
     // A base file named without its locale: lang/main.json next to lang/main-ar.json
-    'base-file': string()
+    'base-file': string({ error: TEXT })
         .trim()
         .refine((path) => !path.includes('{locale}'), 'must be one file, without {locale}')
         .refine((path) => /\.(json|ya?ml)$/i.test(path), 'must be a .json, .yml or .yaml file')
@@ -57096,10 +57128,10 @@ const settings = strictObject({
     'check-when': _enum(['locale-changes', 'always']).default('locale-changes'),
     comment: flag.default(true),
     annotations: flag.default(true),
-    'ignore-keys': list.default([]),
-    'ignore-locales': list.default([]),
-    'ignore-values': valueList.default([]),
-    'disable-checks': list.pipe(array(_enum(CHECK_IDS))).default([]),
+    'ignore-keys': orNone(list).default([]),
+    'ignore-locales': orNone(list).default([]),
+    'ignore-values': orNone(valueList).default([]),
+    'disable-checks': orNone(list.pipe(array(_enum(CHECK_IDS)))).default([]),
     'ignore-tags': flag.default(false),
     'keys-as-text': flag.default(false)
 });
@@ -57162,8 +57194,6 @@ function describe$1(issue) {
     if (issue.code === 'invalid_value') {
         return `expected one of ${issue.values.join(', ')}`;
     }
-    if (issue.code === 'invalid_union')
-        return 'expected true or false';
     return issue.message;
 }
 
@@ -59213,6 +59243,7 @@ async function loadProject(source, options) {
             files,
             entries: new Map(),
             nodes: new Map(),
+            fileNodes: new Map(),
             brokenNamespaces: new Set()
         };
         const results = await Promise.all(files.map(async (file) => ({
@@ -59243,16 +59274,22 @@ async function loadProject(source, options) {
                 file.namespace = '';
             }
             const prefix = file.namespace;
+            const own = new Map();
+            locale.fileNodes.set(file.path, own);
             if (prefix) {
-                locale.nodes.set(prefix, { file: file.path, line: 1, column: 1 });
+                const node = { file: file.path, line: 1, column: 1 };
+                locale.nodes.set(prefix, node);
+                own.set(prefix, node);
             }
-            for (const node of result.nodes) {
-                const key = prefix ? `${prefix}.${node.key}` : node.key;
-                locale.nodes.set(key, {
+            for (const parsedNode of result.nodes) {
+                const key = prefix ? `${prefix}.${parsedNode.key}` : parsedNode.key;
+                const node = {
                     file: file.path,
-                    line: node.line,
-                    column: node.column
-                });
+                    line: parsedNode.line,
+                    column: parsedNode.column
+                };
+                locale.nodes.set(key, node);
+                own.set(key, node);
             }
             for (const entry of result.entries) {
                 const key = prefix ? `${prefix}.${entry.key}` : entry.key;

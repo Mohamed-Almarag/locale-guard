@@ -42,8 +42,11 @@ const FRAMEWORKS: Record<string, string> = {
   react: 'react-intl or react-i18next'
 }
 
+const LIST = 'expected a list, or text separated by commas'
+const TEXT = 'expected text'
+
 const list = z
-  .union([z.array(z.string()), z.string()])
+  .union([z.array(z.string()), z.string()], { error: LIST })
   .transform((value) =>
     (Array.isArray(value) ? value : value.split(/[\n,]/))
       .map((item) => item.trim())
@@ -52,7 +55,7 @@ const list = z
 
 // A line can hold commas ("Visa, Mastercard, Amex"), so it is kept whole and split
 const valueList = z
-  .union([z.array(z.string()), z.string()])
+  .union([z.array(z.string()), z.string()], { error: LIST })
   .transform((value) => {
     const values = Array.isArray(value)
       ? value
@@ -60,17 +63,23 @@ const valueList = z
     return [...new Set(values.map((item) => item.trim()).filter(Boolean))]
   })
 
-const flag = z.union([z.boolean(), z.stringbool()])
+// A key with nothing under it is an empty list, as an empty Action input is
+const orNone = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === null ? [] : value), schema)
+
+const flag = z.union([z.boolean(), z.stringbool()], {
+  error: 'expected true or false'
+})
 
 const settings = z.strictObject({
   format: z
-    .string()
+    .string({ error: TEXT })
     .trim()
     .toLowerCase()
     .pipe(z.enum(Object.keys(FORMATS) as (keyof typeof FORMATS)[]))
     .default('json')
     .transform((name) => FORMATS[name]),
-  'base-locale': z.string().trim().min(1).default('en'),
+  'base-locale': z.string({ error: TEXT }).trim().min(1).default('en'),
   files: list
     .refine(
       (patterns) => patterns.length > 0,
@@ -84,7 +93,7 @@ const settings = z.strictObject({
     }),
   // A base file named without its locale: lang/main.json next to lang/main-ar.json
   'base-file': z
-    .string()
+    .string({ error: TEXT })
     .trim()
     .refine(
       (path) => !path.includes('{locale}'),
@@ -101,10 +110,10 @@ const settings = z.strictObject({
   'check-when': z.enum(['locale-changes', 'always']).default('locale-changes'),
   comment: flag.default(true),
   annotations: flag.default(true),
-  'ignore-keys': list.default([]),
-  'ignore-locales': list.default([]),
-  'ignore-values': valueList.default([]),
-  'disable-checks': list.pipe(z.array(z.enum(CHECK_IDS))).default([]),
+  'ignore-keys': orNone(list).default([]),
+  'ignore-locales': orNone(list).default([]),
+  'ignore-values': orNone(valueList).default([]),
+  'disable-checks': orNone(list.pipe(z.array(z.enum(CHECK_IDS)))).default([]),
   'ignore-tags': flag.default(false),
   'keys-as-text': flag.default(false)
 })
@@ -193,6 +202,5 @@ function describe(issue: z.core.$ZodIssue): string {
   if (issue.code === 'invalid_value') {
     return `expected one of ${issue.values.join(', ')}`
   }
-  if (issue.code === 'invalid_union') return 'expected true or false'
   return issue.message
 }

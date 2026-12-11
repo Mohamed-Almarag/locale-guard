@@ -48,6 +48,8 @@ export interface Locale {
   entries: Map<string, Entry>
   // Every key path, objects included
   nodes: Map<string, Node>
+  // The same, per file: a Rails key path can be in several files of a locale
+  fileNodes: Map<string, Map<string, Node>>
   // Unparsable namespaces, whose keys checks skip
   brokenNamespaces: Set<string>
 }

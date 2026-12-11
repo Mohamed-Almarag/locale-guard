@@ -20,7 +20,11 @@ Listed in the official docs of
 
 <img src="docs/images/demo-action.gif" alt="Locale Guard on a Nuxt pull request: the comment with six errors and three warnings, then an annotation on the Arabic file" width="800">
 
-<img src="docs/images/demo-cli.gif" alt="locale-guard-cli in a terminal: it lists nine issues in the changed files, saves the same report as locale-guard-report.md, and stops a commit from a Husky pre-commit hook" width="800">
+https://github.com/user-attachments/assets/53ba477c-1fab-485c-95dc-ac81b967282b
+
+The CLI on the same Nuxt demo: `--init` sets it up, a run lists what you
+changed, `--output` saves the report as Markdown, a Lefthook pre-commit hook
+stops the commit, and `--suggest-ignore-values` lists the values to review.
 
 <img src="docs/images/hero.png" alt="Left: a German checkout page showing the raw key checkout.coupon.invalid. Right: the Locale Guard comment on the pull request reporting that key as missing in ar and de, with a copy-paste block" width="800">
 
@@ -77,39 +81,75 @@ jobs:
 code goes. `format` names the library that reads your messages. That is all most
 projects need.
 
+Or run `npx locale-guard-cli --init` in the project folder. It finds your locale
+files, writes them to `.localeguard.yml`, and, if you say yes, adds a workflow
+like this one that reads its settings from that file.
+
 ## CLI and git hooks
 
 The same checks run on your machine with
 [locale-guard-cli](https://www.npmjs.com/package/locale-guard-cli). It needs
-Node.js 22.13 or later and reads the same settings file. Add `.localeguard.yml`
-next to `package.json`:
+Node.js 22.13 or later, and `npx` runs it without installing anything. Start in
+your project folder:
 
-```yaml
-files: locales/{locale}.json
-format: vue-i18n
+```bash
+npx locale-guard-cli --init
 ```
 
-Then run:
+It finds your translation library and locale files, asks a few questions, and
+writes `.localeguard.yml`, the same settings file the Action reads. If you say
+yes, it also adds the workflow and git hooks. Then run:
 
 ```bash
 npx locale-guard-cli
 ```
 
-By default it compares your files with the last commit, so it reports only what
-you changed, the way a pull request does. Each issue comes with its file and
-line, and the run fails when an issue is an error.
+- It compares your files with the last commit, so it lists only what you changed
+  since then, the way a pull request does. Issues that were already there are
+  counted, not listed.
+- `--all` lists every issue in the project.
+- `--output <file>` also writes the report to a Markdown file. Without it, no
+  file is written.
+- When the locale the others translate from is not `en`, set `base-locale` in
+  the settings file, or pass `--base-locale`.
+- Outside a git repository, it checks every issue.
 
-| Option            | What it does                                                                                                                                          |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--all`           | List every issue, without comparing                                                                                                                   |
-| `--base <ref>`    | Compare with a branch, tag or commit, such as `main`                                                                                                  |
-| `--staged`        | Check the staged files, as the commit will hold them                                                                                                  |
-| `--output <file>` | Also write the report as Markdown, the same as the pull request comment. No file is written without it, so name one, such as `locale-guard-report.md` |
+Each issue comes with its file and line, and the run fails when an issue is an
+error. Every option:
 
-The settings that choose what to check are options too, such as `--files`,
-`--format` and `--ignore-keys`, and they win over the settings file.
-`npx locale-guard-cli --help` lists them all. The exit code is 0 when the run
-passes, 1 when issues fail it, and 2 when a setting or the command is not valid.
+| Option                    | What it does                                                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `--init`                  | Ask a few questions and write `.localeguard.yml`, and, if you say yes, a GitHub Action and git hooks        |
+| `--all`                   | List every issue, without comparing                                                                         |
+| `--base <ref>`            | Compare with where your branch started from a branch, tag or commit, such as `main`, as a pull request does |
+| `--staged`                | Check the staged files, as the commit will hold them                                                        |
+| `--output <file>`         | Also write the report as Markdown, the same as the pull request comment, such as `locale-guard-report.md`   |
+| `--suggest-ignore-values` | List the values behind the untranslated warnings, to review and add to `ignore-values`                      |
+| `--config <file>`         | Settings file. Default: `.localeguard.yml`                                                                  |
+| `--files <pattern>`       | Locale files, such as `"locales/{locale}.json"`                                                             |
+| `--format <library>`      | The library that reads your messages. See [Formats](#formats)                                               |
+| `--base-locale <code>`    | The locale the others are compared with. Default: `en`                                                      |
+| `--base-file <file>`      | The base file when its name has no locale code, such as `lang/main.json`                                    |
+| `--fail-on <level>`       | `error`, `warning` or `never`. Default: `error`                                                             |
+| `--fail-on-existing`      | Fail on issues that already existed too                                                                     |
+| `--ignore-keys <glob>`    | Keys to skip, such as `"legacy.*"`                                                                          |
+| `--ignore-locales <code>` | Locales to skip                                                                                             |
+| `--ignore-values <value>` | Values that may stay untranslated, such as brand names                                                      |
+| `--disable-checks <id>`   | Checks to turn off, by the names in [Checks](#checks)                                                       |
+| `--ignore-tags`           | ICU only: read tags such as `<b>` as plain text                                                             |
+| `--keys-as-text`          | For projects whose keys are the base text: an empty base value is read as its key                           |
+| `-h`, `--help`            | Show the help                                                                                               |
+| `-v`, `--version`         | Show the version                                                                                            |
+
+The options from `--config` to `--keys-as-text` are the settings of the
+[settings file](#settings-file), and they win over it. Options that take a list
+can be repeated, and flags take a `--no-` form, such as `--no-ignore-tags`. The
+exit code is 0 when the run passes, 1 when issues fail it, and 2 when a setting
+or the command is not valid.
+
+The [npm page](https://www.npmjs.com/package/locale-guard-cli) explains each of
+them, with the questions `--init` asks, a sample of `--suggest-ignore-values`
+and the Markdown report.
 
 To keep the report out of the repository, add it to `.gitignore`:
 
@@ -121,7 +161,7 @@ locale-guard-report.md
 
 Check each commit with `--staged`, so the hook reads the files as the commit
 will hold them, not as they are on disk. Before a push, compare with the branch
-the pull request goes to.
+the pull request goes to. `--init` can write these hooks for you.
 
 With [Husky](https://typicode.github.io/husky/), add two files:
 
@@ -280,7 +320,9 @@ disable-checks:
   - extra-keys
 ```
 
-A wrong setting fails the run with a message that names it, such as
+A list setting with nothing under it, such as `ignore-values:` alone or with
+only comments, is read as an empty list. A wrong setting fails the run with a
+message that names it, such as
 `Invalid "fail-on": expected one of error, warning, never (got "errors")`.
 
 ## New and existing issues
