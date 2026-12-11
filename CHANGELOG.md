@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.4.0] - Unreleased
 
+### Security
+
+- Updated `@intlify/message-compiler` and `@intlify/shared` to 11.4.26 for the
+  security fixes in `@intlify/shared`. The fixes are in vue-i18n functions that
+  Locale Guard does not use.
+
 ### Added
 
 - `--init` in the CLI asks a few questions and writes `.localeguard.yml`. It
@@ -36,10 +42,10 @@ All notable changes to this project are documented here. The format follows
   `--suggest-ignore-values`. The Docs link in `--help` opens the npm page.
 - The CLI report marks a clean run with `✓` instead of `✔`, which some terminals
   showed without its color or the space after it.
-- Updated `@formatjs/icu-messageformat-parser` to 3.5.22 and
-  `@intlify/message-compiler` to 11.4.17, and the build to rollup 4.68.4.
-- Updated the development tools: eslint 10.15.0,
-  `@typescript-eslint/eslint-plugin` 8.73.0, prettier 3.10.1, vitest 5.1.0 and
+- Updated `@formatjs/icu-messageformat-parser` to 3.5.22, and the build to
+  rollup 4.69.1.
+- Updated the development tools: eslint 10.16.0,
+  `@typescript-eslint/eslint-plugin` 8.74.0, prettier 3.10.1, vitest 5.1.2 and
   tslib 2.9.1.
 
 ### Fixed
@@ -58,6 +64,9 @@ All notable changes to this project are documented here. The format follows
 - In Rails projects with several files per locale, a missing key could point to
   its parent in another file of that locale. It now points to the parent in the
   file the key is reported in.
+- In vue-i18n messages, a line break or a tab right after `@:key` was read as
+  part of the linked key, so the message was reported as a broken linked
+  message. The linked key ends there now, as in vue-i18n 11.4.26.
 
 ## [1.3.2] - 2026-10-26
 
