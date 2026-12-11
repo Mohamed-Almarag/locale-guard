@@ -84,6 +84,12 @@ export function neededForms(
   return locale ? requiredCategories(locale, ordinal) : undefined
 }
 
+// `items.one` when the base has `items.other`, in any file type
+export function isNestedForm(base: Locale, key: string): boolean {
+  const child = NESTED.exec(key)
+  return !!child && base.entries.has(`${child[1]}.other`)
+}
+
 function parse(key: string, nested: boolean): SuffixPlural[] {
   const found: SuffixPlural[] = []
   const suffix = SUFFIX.exec(key)

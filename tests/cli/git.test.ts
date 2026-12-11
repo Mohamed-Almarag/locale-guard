@@ -2,10 +2,37 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   commitFileSource,
+  forkPoint,
   resolveCommit,
   stagedFileSource
 } from '../../src/cli/git.js'
 import { folder, git, repo, write } from './repo.js'
+
+describe('forkPoint', () => {
+  const sha = (root: string, ref: string) => git(root, 'rev-parse', ref).trim()
+
+  it('finds where HEAD branched from a commit that moved on', async () => {
+    const root = repo({ 'a.txt': 'a' })
+    const start = sha(root, 'HEAD')
+    git(root, 'checkout', '-q', '-b', 'feature')
+    git(root, 'checkout', '-q', 'main')
+    write(root, { 'a.txt': 'b' })
+    git(root, 'commit', '-q', '-am', 'moved')
+    git(root, 'checkout', '-q', 'feature')
+    write(root, { 'a.txt': 'c' })
+    git(root, 'commit', '-q', '-am', 'feature')
+
+    expect(await forkPoint(root, sha(root, 'main'))).toBe(start)
+  })
+
+  it('finds nothing without a shared history', async () => {
+    const root = repo({ 'a.txt': 'a' })
+    git(root, 'checkout', '-q', '--orphan', 'other')
+    git(root, 'commit', '-q', '-m', 'unrelated')
+
+    expect(await forkPoint(root, sha(root, 'main'))).toBeUndefined()
+  })
+})
 
 describe('resolveCommit', () => {
   it('finds a branch, a tag or a commit', async () => {

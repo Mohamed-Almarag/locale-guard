@@ -3,7 +3,7 @@ import type { Issue } from '../types.js'
 import { pluralLocale } from '../locale-code.js'
 import { singleNumber } from '../plural-rules.js'
 import { type Check, baseEntryFor } from './context.js'
-import { keyFor } from './suffix-plurals.js'
+import { isNestedForm, keyFor } from './suffix-plurals.js'
 
 // Linked messages are skipped: translators often write the text instead
 export const placeholderMismatch: Check = (context) => {
@@ -51,6 +51,15 @@ export const placeholderMismatch: Check = (context) => {
         const want = expected.placeholders.filter(comparable)
         missing = want.filter((p) => !have.includes(p))
         unexpected = have.filter((p) => !want.includes(p))
+        // i18n-js passes `count` to every Rails plural form
+        if (
+          plurals &&
+          !form &&
+          entry.value.includes('%{count}') &&
+          isNestedForm(context.base, key)
+        ) {
+          unexpected = unexpected.filter((p) => p !== '{count}')
+        }
       }
       if (missing.length === 0 && unexpected.length === 0) continue
 

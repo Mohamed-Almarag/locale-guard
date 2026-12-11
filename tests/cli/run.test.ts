@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runCli } from '../../src/cli/run.js'
@@ -52,7 +52,7 @@ describe('runCli', () => {
     const result = await cli(project())
     expect(result.code).toBe(0)
     expect(result.out).toContain(
-      '✔ No new translation issues since the last commit.'
+      '✓ No new translation issues since the last commit.'
     )
   })
 
@@ -99,6 +99,157 @@ describe('runCli', () => {
     const result = await cli(root, '--base', 'main')
     expect(result.code).toBe(1)
     expect(result.out).toContain('✖ 1 new issue (1 error) compared with main')
+  })
+
+  describe('--base when the other branch moved on', () => {
+    // main translates `old` after feature branched off
+    function moved() {
+      const root = project()
+      git(root, 'checkout', '-q', '-b', 'feature')
+      git(root, 'checkout', '-q', 'main')
+      write(root, { 'locales/ar.json': json({ old: 'قديم', a: 'أ' }) })
+      git(root, 'commit', '-q', '-am', 'translate old')
+      git(root, 'checkout', '-q', 'feature')
+      return root
+    }
+
+    it('does not blame this branch for what the other branch fixed', async () => {
+      const result = await cli(moved(), '--base', 'main')
+      expect(result.code).toBe(0)
+      expect(result.out).toContain(
+        '✓ No new translation issues compared with main.'
+      )
+    })
+
+    it('still finds what this branch added', async () => {
+      const root = moved()
+      write(root, {
+        'locales/en.json': json({ old: 'Old', a: 'A', fresh: 'New' })
+      })
+      git(root, 'commit', '-q', '-am', 'add fresh')
+
+      const result = await cli(root, '--base', 'main')
+      expect(result.code).toBe(1)
+      expect(result.out).toContain('Missing key fresh')
+      expect(result.out).not.toContain('Missing key old')
+      expect(result.out).toContain('✖ 1 new issue (1 error) compared with main')
+    })
+  })
+
+  it('compares with the ref itself without a shared history, and says why', async () => {
+    const root = project()
+    git(root, 'checkout', '-q', '--orphan', 'other')
+    write(root, {
+      'locales/en.json': json({ old: 'Old', a: 'A', fresh: 'New' })
+    })
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'unrelated')
+
+    const result = await cli(root, '--base', 'main')
+    expect(result.code).toBe(1)
+    expect(result.out).toContain(
+      'Could not find where this branch started from main (no shared history, or a shallow clone), so it is compared with main itself.'
+    )
+    expect(result.out).toContain('✖ 1 new issue (1 error) compared with main')
+  })
+
+  describe('--suggest-ignore-values', () => {
+    const SETTINGS = 'files: locales/{locale}.json\n'
+    function brands() {
+      return repo({
+        [CONFIG]: SETTINGS,
+        'locales/en.json': json({ pay: 'Google Pay' }),
+        'locales/fr.json': json({ pay: 'Google Pay' })
+      })
+    }
+
+    it('prints the list and how to save it, and always passes', async () => {
+      const root = brands()
+      const result = await cli(root, '--suggest-ignore-values')
+      expect(result.code).toBe(0)
+      expect(result.out).toContain('# 1 untranslated warning in 1 value.')
+      expect(result.out).toContain('  - "Google Pay"  # same in fr')
+      expect(result.out).toContain(
+        'npx locale-guard-cli --suggest-ignore-values --output ignore-values.yml'
+      )
+      expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(SETTINGS)
+    })
+
+    it('writes only the list with --output', async () => {
+      const root = brands()
+      const result = await cli(
+        root,
+        '--suggest-ignore-values',
+        '--output',
+        'out/ignore-values.yml'
+      )
+      expect(result.code).toBe(0)
+      expect(result.out).toBe('List written to out/ignore-values.yml')
+      const written = readFileSync(join(root, 'out/ignore-values.yml'), 'utf8')
+      expect(written).toContain('  - "Google Pay"  # same in fr\n')
+      expect(written).not.toContain('--output')
+      expect(readFileSync(join(root, CONFIG), 'utf8')).toBe(SETTINGS)
+    })
+
+    it('says so when there is nothing to suggest', async () => {
+      const root = repo({
+        [CONFIG]: SETTINGS,
+        'locales/en.json': json({ a: 'Hello world' }),
+        'locales/fr.json': json({ a: 'Bonjour le monde' })
+      })
+      const result = await cli(
+        root,
+        '--suggest-ignore-values',
+        '--output',
+        'list.yml'
+      )
+      expect(result.code).toBe(0)
+      expect(result.out).toBe(
+        'No untranslated warnings, so there is nothing to suggest.'
+      )
+      expect(existsSync(join(root, 'list.yml'))).toBe(false)
+    })
+
+    it('says so when the check is turned off', async () => {
+      const result = await cli(
+        brands(),
+        '--suggest-ignore-values',
+        '--disable-checks',
+        'untranslated'
+      )
+      expect(result.code).toBe(0)
+      expect(result.out).toBe(
+        'The untranslated check is turned off in disable-checks, so there is nothing to suggest.'
+      )
+    })
+
+    it('works outside git', async () => {
+      const result = await cli(
+        folder({
+          [CONFIG]: SETTINGS,
+          'locales/en.json': json({ pay: 'Google Pay' }),
+          'locales/fr.json': json({ pay: 'Google Pay' })
+        }),
+        '--suggest-ignore-values'
+      )
+      expect(result.code).toBe(0)
+      expect(result.out).toContain('  - "Google Pay"')
+    })
+
+    it.each(['--all', '--staged', ['--base', 'main']])(
+      'rejects %s',
+      async (option) => {
+        const result = await cli(
+          brands(),
+          '--suggest-ignore-values',
+          ...[option].flat()
+        )
+        expect(result.code).toBe(2)
+        expect(result.err).toContain(
+          'cannot be used with --all, --base or --staged'
+        )
+      }
+    )
   })
 
   it('lists existing issues when they can fail the run', async () => {
@@ -164,6 +315,9 @@ describe('runCli', () => {
       expect(result.code).toBe(2)
       expect(result.err).toContain('No .localeguard.yml was found')
       expect(result.err).toContain('npx locale-guard-cli --files')
+      expect(result.err).toContain(
+        'or let it find them and write the file:\n\n  npx locale-guard-cli --init'
+      )
     })
 
     it('lets options win over the config file', async () => {

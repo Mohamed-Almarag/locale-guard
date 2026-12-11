@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import picomatch from 'picomatch'
 import { glob } from 'tinyglobby'
 import { isLocaleCode } from '../locale-code.js'
-import type { Issue, Locale, LocaleFile, Project } from '../types.js'
+import type { Issue, Locale, LocaleFile, Node, Project } from '../types.js'
 import { parseJson } from './json.js'
 import { type ParseResult, unwrapLocaleRoot } from './parsed.js'
 import { matchPattern, toGlob } from './pattern.js'
@@ -107,6 +107,7 @@ export async function loadProject(
         files,
         entries: new Map(),
         nodes: new Map(),
+        fileNodes: new Map(),
         brokenNamespaces: new Set()
       }
 
@@ -142,16 +143,22 @@ export async function loadProject(
           file.namespace = ''
         }
         const prefix = file.namespace
+        const own = new Map<string, Node>()
+        locale.fileNodes.set(file.path, own)
         if (prefix) {
-          locale.nodes.set(prefix, { file: file.path, line: 1, column: 1 })
+          const node = { file: file.path, line: 1, column: 1 }
+          locale.nodes.set(prefix, node)
+          own.set(prefix, node)
         }
-        for (const node of result.nodes) {
-          const key = prefix ? `${prefix}.${node.key}` : node.key
-          locale.nodes.set(key, {
+        for (const parsedNode of result.nodes) {
+          const key = prefix ? `${prefix}.${parsedNode.key}` : parsedNode.key
+          const node = {
             file: file.path,
-            line: node.line,
-            column: node.column
-          })
+            line: parsedNode.line,
+            column: parsedNode.column
+          }
+          locale.nodes.set(key, node)
+          own.set(key, node)
         }
         for (const entry of result.entries) {
           const key = prefix ? `${prefix}.${entry.key}` : entry.key

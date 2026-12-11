@@ -16,6 +16,8 @@ const OPTIONS: ParseArgsOptionsConfig = {
   staged: { type: 'boolean' },
   output: { type: 'string' },
   config: { type: 'string' },
+  'suggest-ignore-values': { type: 'boolean' },
+  init: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
   ...Object.fromEntries(
@@ -33,6 +35,8 @@ export interface CliArgs {
   staged: boolean
   output?: string
   config?: string
+  suggestIgnoreValues: boolean
+  init: boolean
   help: boolean
   version: boolean
 }
@@ -71,6 +75,8 @@ export function readArgs(argv: string[]): CliArgs {
     staged: values.staged === true,
     output: text('output'),
     config: text('config'),
+    suggestIgnoreValues: values['suggest-ignore-values'] === true,
+    init: values.init === true,
     help: values.help === true,
     version: values.version === true
   }
@@ -96,6 +102,15 @@ Output:
   --output <file>           Also write the report as Markdown, as in the
                             pull request comment
 
+Start:
+  --init                    Ask a few questions and write .localeguard.yml,
+                            and, if you say yes, a GitHub Action and git hooks
+
+Suggest:
+  --suggest-ignore-values   List the values behind the untranslated warnings,
+                            to review and paste under ignore-values. With
+                            --output, writes the list as YAML
+
 Settings (same as the Action inputs):
   --config <file>           Settings file (default: .localeguard.yml)
   --files <pattern>         Locale files, e.g. "locales/{locale}.json"
@@ -120,4 +135,4 @@ Settings (same as the Action inputs):
 Exit codes: 0 passed, 1 issues failed the run, 2 the settings or the
 command are not valid.
 
-Docs: https://github.com/Mohamed-Almarag/locale-guard`
+Docs: https://www.npmjs.com/package/locale-guard-cli`

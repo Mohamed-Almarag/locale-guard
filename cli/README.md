@@ -13,16 +13,23 @@ Listed in the official docs of
 [i18next](https://www.i18next.com/overview/plugins-and-utils) and
 [vue-i18n](https://github.com/intlify/vue-i18n/blob/master/docs/ecosystem/tools.md#locale-guard).
 
-<img src="https://raw.githubusercontent.com/Mohamed-Almarag/locale-guard/main/docs/images/demo-cli.gif" alt="locale-guard-cli in a terminal: it lists nine issues in the changed files, saves the same report as locale-guard-report.md, and stops a commit from a Husky pre-commit hook" width="800">
+<img src="https://raw.githubusercontent.com/Mohamed-Almarag/locale-guard/main/docs/images/demo-cli.gif" alt="locale-guard-cli in a terminal: --init asks a few questions and writes the settings, a run lists the issues in the changed files, the report is saved as locale-guard-report.md, a Lefthook pre-commit hook stops a commit, and --suggest-ignore-values lists a value to review" width="800">
+
+The CLI on the same Nuxt demo: `--init` sets it up, a run lists what you
+changed, `--output` saves the report as Markdown, a Lefthook pre-commit hook
+stops the commit, and `--suggest-ignore-values` lists the values to review. To
+pause it, watch
+[the video on GitHub](https://github.com/Mohamed-Almarag/locale-guard#readme).
 
 ```bash
-npx locale-guard-cli --files "locales/{locale}.json" --format vue-i18n
+npx locale-guard-cli --init
 ```
 
 ## Contents
 
 - [Install and update](#install-and-update)
 - [Quick start](#quick-start)
+- [Set up a project](#set-up-a-project)
 - [What it compares](#what-it-compares)
 - [Checks](#checks)
 - [Formats](#formats)
@@ -30,6 +37,7 @@ npx locale-guard-cli --files "locales/{locale}.json" --format vue-i18n
 - [Settings file](#settings-file)
 - [Options](#options)
 - [Markdown report](#markdown-report)
+- [Suggest ignore-values](#suggest-ignore-values)
 - [Git hooks](#git-hooks)
 - [Exit codes and colors](#exit-codes-and-colors)
 - [FAQ](#faq)
@@ -63,7 +71,16 @@ It needs Node.js 22.13 or later, and has no dependencies.
 
 ## Quick start
 
-Add `.localeguard.yml` next to `package.json`:
+In your project folder, run:
+
+```bash
+npx locale-guard-cli --init
+```
+
+It finds your translation library and locale files, asks a few questions, and
+writes `.localeguard.yml`. See [Set up a project](#set-up-a-project).
+
+Or write `.localeguard.yml` yourself, next to `package.json`:
 
 ```yaml
 files: locales/{locale}.json
@@ -71,7 +88,9 @@ format: vue-i18n
 ```
 
 `files` says where your locale files are, with `{locale}` where the language
-code goes. `format` names the library that reads your messages. Then run:
+code goes. `format` names the library that reads your messages. When the locale
+the others translate from is not `en`, add it, such as `base-locale: fr`. Then
+run:
 
 ```bash
 npx locale-guard-cli
@@ -103,6 +122,59 @@ i18n/locales/fr.json
   2 existing issues are not shown. --all lists every issue.
 ```
 
+## Set up a project
+
+`--init` asks a few questions and writes the settings for you. This is a real
+run on [a Nuxt demo](https://github.com/Mohamed-Almarag/locale-guard-demo-nuxt),
+with Enter on each question and `y` for the GitHub Action:
+
+```text
+Read the messages as @nuxtjs/i18n, found in package.json? [Y/n]
+Check i18n/locales/{locale}.json (ar, de, en, fr)? [Y/n]
+✓ Which locale do the others translate from? en
+Add a GitHub Action that checks each pull request? [y/N] y
+No Husky or Lefthook was found. Show how to check each commit and push with them? [y/N] n
+Wrote .localeguard.yml
+Wrote .github/workflows/locale-guard.yml
+
+To check every file now: npx locale-guard-cli --all
+```
+
+It asks, in this order:
+
+1. **The library** that reads your messages. When `package.json` names one,
+   Enter confirms it. Otherwise, pick it from a list.
+2. **The locale files.** It looks for files and folders named by locale code,
+   such as `locales/en.json` or `config/locales/devise.en.yml`, in at least two
+   locales. When it finds several places, check one or more with Space, or press
+   `a` for all of them. The last line, "Another path, typed in", lets you type
+   the path with `{locale}`, or several paths separated by commas.
+3. **The base locale**, the one the others translate from. The cursor starts on
+   `en` when there is one. When the files are named like
+   `lang/main-{locale}.json` and `lang/main.json` is there too, it asks whether
+   that file is the base and which locale it is written in.
+4. **A GitHub Action** that checks each pull request. It is not asked when a
+   workflow already uses Locale Guard.
+5. **Git hooks** that check each commit and push. With Husky, it writes
+   `.husky/pre-commit` and `.husky/pre-push`, or adds one line to them. With
+   Lefthook, it adds both hooks to the Lefthook file, then run
+   `npx lefthook install`. Without either, it offers to print the lines to add.
+   Then pick the branch your pull requests go to, from the branches git knows,
+   or type its name.
+
+The arrow keys move in the lists, and Enter confirms. The `y` or `n` questions
+are typed, and Enter gives the answer in capitals.
+
+- Every question comes first, and the files are written at the end, so Ctrl+C
+  stops it with nothing written.
+- An existing `.localeguard.yml` is replaced only if you answer `y`.
+- It never replaces a workflow or a hook. A hook that already runs
+  locale-guard-cli is left as it is, and a Lefthook file that already has
+  `pre-commit` or `pre-push`, or is not YAML, gets the lines printed instead.
+- It skips `node_modules`, `dist`, `build`, `out`, `coverage`, `vendor` and
+  folders whose name starts with a dot.
+- It needs a terminal, and takes no other options.
+
 ## What it compares
 
 | Command                            | What it checks                                   | When to use it                  |
@@ -111,6 +183,11 @@ i18n/locales/fr.json
 | `npx locale-guard-cli --staged`    | The staged files, compared with the last commit  | In a pre-commit hook            |
 | `npx locale-guard-cli --base main` | The files on disk, compared with `main`          | Before a push or a pull request |
 | `npx locale-guard-cli --all`       | Every issue, without comparing                   | A full report                   |
+
+`--base` compares with the commit where your branch started from that branch, as
+a pull request does, so what was added to `main` since then is not counted as
+yours. When there is no such commit, such as in a shallow clone, it compares
+with the branch itself and says so.
 
 An issue counts as existing when the same check finds the same problem on the
 same key in the same locale, so moving a key or editing lines above it does not
@@ -246,10 +323,18 @@ disable-checks:
 | `ignore-tags`      | `false` | ICU only: read tags such as `<b>` or `<a href="...">` as plain text, for projects that format messages with intl-messageformat's `ignoreTag` option. Tags are then not compared between locales. |
 | `keys-as-text`     | `false` | For projects whose keys are the base text, such as `"Save": ""` in `en.json`: an empty base value is read as its key, so the other locales are compared with it.                                 |
 
-A wrong setting stops the run with a message that names it, such as
+A list setting with nothing under it, such as `ignore-values:` alone or with
+only comments, is read as an empty list. A wrong setting stops the run with a
+message that names it, such as
 `Invalid "fail-on": expected one of error, warning, never (got "errors")`.
 
 ## Options
+
+### Start
+
+| Option   | What it does                                                                                                                                    |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--init` | Ask a few questions and write `.localeguard.yml`, and, if you say yes, a GitHub Action and git hooks. See [Set up a project](#set-up-a-project) |
 
 ### Compare
 
@@ -264,6 +349,12 @@ A wrong setting stops the run with a message that names it, such as
 | Option            | What it does                                                                                                                                          |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--output <file>` | Also write the report as Markdown, the same as the pull request comment. No file is written without it, so name one, such as `locale-guard-report.md` |
+
+### Suggest
+
+| Option                    | What it does                                                                                                                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--suggest-ignore-values` | List the values behind the untranslated warnings, to review and add to `ignore-values`. With `--output`, writes the list to a file. See [Suggest ignore-values](#suggest-ignore-values) |
 
 ### Settings
 
@@ -318,11 +409,59 @@ To keep the report out of the repository, add it to `.gitignore`:
 locale-guard-report.md
 ```
 
+## Suggest ignore-values
+
+Brand names and words like `OK` often stay the same in every language, and each
+one is an `untranslated` warning. `--suggest-ignore-values` lists the values
+behind those warnings, so you can add the right ones to
+[`ignore-values`](#settings-file):
+
+```bash
+npx locale-guard-cli --suggest-ignore-values
+```
+
+The start of a run on the locale files of
+[Excalidraw](https://github.com/excalidraw/excalidraw):
+
+<!-- prettier-ignore -->
+```yaml
+# 150 untranslated warnings in 31 values.
+
+ignore-values:
+  # Possible brand names: not translated in any locale.
+  # Delete what should be translated.
+  - "Alt"  # same in 8 locales
+  - "Cmd"  # same in 8 locales
+  - "Mermaid"  # same in 7 locales
+
+  # Needs translation: you translated these in some locales, but not in all.
+  # To keep one as it is, delete the # before its dash.
+  #- "PNG"  # same in 12 locales; hi-IN: "पी-एन-जी" and 2 more
+  #- "SVG"  # same in 12 locales; hi-IN: "एस-वी-जी" and 2 more
+```
+
+- A value that no locale translates is listed as it is. Delete the ones that
+  should be translated.
+- A value that some locales translate is commented out, because it most likely
+  needs translation. Delete the `#` to keep one as it is.
+- Sentences are counted, not listed. `--all` shows each one with its file and
+  line.
+- `--output ignore-values.yml` writes the list to that file instead of the
+  terminal.
+
+It never changes `.localeguard.yml`. Copy the lines you keep into it. When the
+file already has `ignore-values:`, paste only the lines under it, because a
+second `ignore-values:` makes the file invalid.
+
+It reads the files on disk and compares nothing, so it cannot be used with
+`--all`, `--base` or `--staged`.
+
 ## Git hooks
 
 Check each commit with `--staged`, so the hook reads the files as the commit
 will hold them, not as they are on disk. Before a push, compare with the branch
-the pull request goes to.
+the pull request goes to. [`--init`](#set-up-a-project) can write these hooks
+for you.
 
 With [Husky](https://typicode.github.io/husky/), add two files:
 
@@ -361,6 +500,10 @@ pattern as `files`, with `*` in place of `{locale}`.
 | 0    | The run passed                        |
 | 1    | Issues failed the run                 |
 | 2    | A setting or the command is not valid |
+
+`--suggest-ignore-values` never fails on issues: it exits with 0, or 2 when a
+setting or the command is not valid. `--init` exits with 0, 2 when it is not run
+in a terminal or gets other options, and 130 when Ctrl+C stops it.
 
 Colors turn off when the output is not a terminal, or when `NO_COLOR` is set.
 

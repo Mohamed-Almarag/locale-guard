@@ -10,11 +10,20 @@ import {
   loadConfigFile,
   loadOptions
 } from '../core/settings.js'
+import { suggestIgnoreValues } from '../core/suggest-ignore-values.js'
 import type { Issue, Project } from '../core/types.js'
+import { renderIgnoreValues } from '../reporters/ignore-values.js'
 import { renderReport } from '../reporters/markdown.js'
 import { type Style, renderTerminal } from '../reporters/terminal.js'
 import { HELP, readArgs } from './args.js'
-import { commitFileSource, resolveCommit, stagedFileSource } from './git.js'
+import {
+  commitFileSource,
+  forkPoint,
+  resolveCommit,
+  stagedFileSource
+} from './git.js'
+import { runInit } from './init.js'
+import type { SelectRequest } from './select.js'
 
 export interface CliIO {
   cwd: string
@@ -22,6 +31,10 @@ export interface CliIO {
   out: (text: string) => void
   err: (text: string) => void
   style: Style
+  // Reads an answer, undefined when the input is not a terminal
+  ask?: (question: string) => Promise<string>
+  // An arrow-key list, set with `ask`
+  select?: (request: SelectRequest) => Promise<number[]>
 }
 
 // Settings or usage problems, as ESLint does
@@ -54,8 +67,21 @@ async function check(argv: string[], io: CliIO): Promise<number> {
     io.out(io.version)
     return 0
   }
+  if (args.init) {
+    if (argv.length > 1) {
+      io.err('--init asks for each setting, so it takes no other options.')
+      return INVALID
+    }
+    return runInit(io)
+  }
   if (args.all && args.base) {
     io.err('--all checks every issue, so it cannot be used with --base.')
+    return INVALID
+  }
+  if (args.suggestIgnoreValues && (args.all || args.base || args.staged)) {
+    io.err(
+      '--suggest-ignore-values reads the files on disk and compares nothing, so it cannot be used with --all, --base or --staged.'
+    )
     return INVALID
   }
 
@@ -78,7 +104,11 @@ async function check(argv: string[], io: CliIO): Promise<number> {
         '',
         'or name them in the command:',
         '',
-        '  npx locale-guard-cli --files "locales/{locale}.json"'
+        '  npx locale-guard-cli --files "locales/{locale}.json"',
+        '',
+        'or let it find them and write the file:',
+        '',
+        '  npx locale-guard-cli --init'
       ].join('\n')
     )
     return INVALID
@@ -120,12 +150,18 @@ async function check(argv: string[], io: CliIO): Promise<number> {
     return INVALID
   }
 
+  if (args.suggestIgnoreValues) {
+    for (const note of notes) io.out(io.style('dim', note))
+    await suggest(project, config, args.output, io)
+    return 0
+  }
+
   const head = analyze(project, analyzeOptions(config))
   let issues = head
   let hasBaseline = false
   const ref = args.base ?? 'HEAD'
   if (!args.all) {
-    const base = await analyzeBase(io.cwd, ref, config)
+    const base = await analyzeBase(io.cwd, ref, config, !!args.base)
     if (base.status === 'not-found' && args.base) {
       io.err(
         `--base "${args.base}" is not a branch, tag or commit in this repository.`
@@ -135,6 +171,7 @@ async function check(argv: string[], io: CliIO): Promise<number> {
     if (base.status === 'ok') {
       issues = markNew(head, base.issues)
       hasBaseline = true
+      if (base.note) notes.push(base.note)
     } else notes.push(base.note)
   }
 
@@ -147,8 +184,7 @@ async function check(argv: string[], io: CliIO): Promise<number> {
 
   if (args.output) {
     const path = resolve(io.cwd, args.output)
-    await mkdir(dirname(path), { recursive: true })
-    await writeFile(
+    await save(
       path,
       renderReport({
         issues,
@@ -188,6 +224,48 @@ async function check(argv: string[], io: CliIO): Promise<number> {
   return verdict.failed ? 1 : 0
 }
 
+// Only prints or writes the list: the settings file stays as it is
+async function suggest(
+  project: Project,
+  config: Config,
+  output: string | undefined,
+  io: CliIO
+): Promise<void> {
+  if (config['disable-checks'].includes('untranslated')) {
+    io.out(
+      'The untranslated check is turned off in disable-checks, so there is nothing to suggest.'
+    )
+    return
+  }
+  const suggestion = suggestIgnoreValues(
+    project,
+    analyze(project, analyzeOptions(config))
+  )
+  if (suggestion.values === 0) {
+    io.out('No untranslated warnings, so there is nothing to suggest.')
+    return
+  }
+  const list = renderIgnoreValues(suggestion)
+  if (output) {
+    await save(resolve(io.cwd, output), `${list}\n`)
+    io.out(`List written to ${output}`)
+    return
+  }
+  io.out(list)
+  io.out('')
+  io.out(
+    io.style(
+      'dim',
+      'To save this list as a file: npx locale-guard-cli --suggest-ignore-values --output ignore-values.yml'
+    )
+  )
+}
+
+async function save(path: string, text: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, text)
+}
+
 function missingBase(project: Project, config: Config): string | undefined {
   const baseLocale = config['base-locale']
   if (project.locales.has(baseLocale)) return undefined
@@ -201,13 +279,14 @@ function missingBase(project: Project, config: Config): string | undefined {
 }
 
 type BaseResult =
-  | { status: 'ok'; issues: Issue[] }
+  | { status: 'ok'; issues: Issue[]; note?: string }
   | { status: 'not-found' | 'skipped'; note: string }
 
 async function analyzeBase(
   cwd: string,
   ref: string,
-  config: Config
+  config: Config,
+  branch: boolean
 ): Promise<BaseResult> {
   const commit = await resolveCommit(cwd, ref)
   if (!commit.ok) {
@@ -219,10 +298,22 @@ async function analyzeBase(
           : 'There is no commit yet, so every issue is checked.'
     }
   }
+  // A branch is compared from where this one started, as a pull request is
+  const start = branch ? await forkPoint(cwd, commit.sha) : commit.sha
   try {
-    const source = await commitFileSource(cwd, commit.sha, patternsOf(config))
+    const source = await commitFileSource(
+      cwd,
+      start ?? commit.sha,
+      patternsOf(config)
+    )
     const project = await loadProject(source, loadOptions(config))
-    return { status: 'ok', issues: analyze(project, analyzeOptions(config)) }
+    return {
+      status: 'ok',
+      issues: analyze(project, analyzeOptions(config)),
+      note: start
+        ? undefined
+        : `Could not find where this branch started from ${ref} (no shared history, or a shallow clone), so it is compared with ${ref} itself.`
+    }
   } catch (error) {
     return {
       status: 'skipped',

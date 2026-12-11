@@ -26,9 +26,9 @@ export function renderTerminal(input: TerminalInput): string {
   }
 
   if (issues.length === 0) {
-    lines.push(style('green', '✔ All translations are in sync.'))
+    lines.push(style('green', '✓ All translations are in sync.'))
   } else if (fresh.length === 0) {
-    lines.push(style('green', `✔ No new translation issues ${input.compared}.`))
+    lines.push(style('green', `✓ No new translation issues ${input.compared}.`))
   } else {
     const errors = fresh.filter((issue) => issue.severity === 'error').length
     const counts = [

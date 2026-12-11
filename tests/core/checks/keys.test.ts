@@ -251,6 +251,32 @@ describe('empty-values', () => {
   })
 })
 
+describe('Rails files of one locale', () => {
+  it('points a missing key to its parent in the file it is reported in', async () => {
+    const issues = await run(
+      'missing-keys',
+      {
+        'config/locales/en.yml':
+          'en:\n  title: Home\n  errors:\n    e400: Bad\n    e500: Error\n',
+        'config/locales/devise.en.yml': 'en:\n  errors:\n    blank: Blank\n',
+        'config/locales/ar.yml':
+          'ar:\n  title: الرئيسية\n  errors:\n    e500: خطأ\n',
+        'config/locales/devise.ar.yml':
+          'ar:\n  devise:\n    failure: فشل\n  errors:\n    blank: فارغ\n'
+      },
+      {
+        patterns: [
+          'config/locales/{locale}.yml',
+          'config/locales/*.{locale}.yml'
+        ]
+      }
+    )
+    expect(issues).toMatchObject([
+      { file: 'config/locales/ar.yml', key: 'errors.e400', line: 3 }
+    ])
+  })
+})
+
 describe('broken Rails files', () => {
   const files = (broken: 'ar' | 'en') => ({
     'config/locales/en.yml': 'en:\n  title: Home\n',
