@@ -104,3 +104,7 @@ __tests__/runner/*
 # npm package of the CLI, built when it is published
 cli/dist
 cli/LICENSE
+
+# npm package of the MCP server, built when it is published
+mcp/dist
+mcp/LICENSE

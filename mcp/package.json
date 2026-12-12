@@ -1,0 +1,46 @@
+{
+  "name": "locale-guard-cli-mcp",
+  "version": "1.0.0",
+  "description": "MCP server that checks translation files for missing keys, broken placeholders and untranslated text",
+  "type": "module",
+  "bin": {
+    "locale-guard-cli-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "license": "MIT",
+  "author": "Mohamed Almearag",
+  "homepage": "https://github.com/Mohamed-Almarag/locale-guard",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mohamed-Almarag/locale-guard.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/Mohamed-Almarag/locale-guard/issues"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude",
+    "ai",
+    "i18n",
+    "l10n",
+    "localization",
+    "translation",
+    "translations",
+    "missing-translations",
+    "vue-i18n",
+    "next-intl",
+    "i18next",
+    "lint"
+  ],
+  "scripts": {
+    "prepack": "npm --prefix .. run package && node -e \"require('fs').copyFileSync('../LICENSE','LICENSE')\""
+  }
+}
