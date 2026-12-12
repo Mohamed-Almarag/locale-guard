@@ -1,6 +1,7 @@
 {
   "name": "locale-guard-cli-mcp",
   "version": "1.0.0",
+  "mcpName": "io.github.Mohamed-Almarag/locale-guard",
   "description": "MCP server that checks translation files for missing keys, broken placeholders and untranslated text",
   "type": "module",
   "bin": {
