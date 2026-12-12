@@ -66,6 +66,10 @@ describe('MCP server', () => {
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint).toBe(true)
       expect(tool.outputSchema).toBeDefined()
+      // The example names base-locale, so an agent does not guess "base"
+      expect(tool.inputSchema.properties?.settings).toMatchObject({
+        description: expect.stringContaining('"base-locale": "en"')
+      })
     }
   })
 
@@ -196,15 +200,32 @@ describe('check_translations', () => {
     )
   })
 
-  it('explains what to do without a settings file', async () => {
+  it('explains how to send settings without a settings file', async () => {
     const root = folder({ 'locales/en.json': json({ a: 'A' }) })
     const { isError, text } = await call(root, 'check_translations')
     expect(isError).toBe(true)
-    expect(text).toContain(`No ${CONFIG} was found in ${root}.`)
-    expect(text).toContain('files: locales/{locale}.json')
-    expect(text).toContain(
-      'ask the user to run npx locale-guard-cli --init in a terminal'
+    expect(text).toBe(
+      [
+        `No ${CONFIG} was found in ${root}. Call this tool again with settings, for example:`,
+        '',
+        '  "settings": { "files": "locales/{locale}.json", "format": "vue-i18n" }',
+        '',
+        'files: where the locale files are, with {locale} in place of the language code.',
+        'format: the translation library, one of vue-i18n, @nuxtjs/i18n, icu, next-intl, use-intl, react-intl, formatjs, json, i18next, react-i18next, next-i18next, i18next-vue.',
+        'base-locale: the language the others are compared with, en when left out.',
+        'If a GitHub workflow uses mohamed-almarag/locale-guard, send every setting under its with: as it is.',
+        `To keep the settings for the next checks, they can be saved in ${CONFIG}, or the user can run npx locale-guard-cli --init in a terminal.`
+      ].join('\n')
     )
+  })
+
+  it('treats empty settings as none', async () => {
+    const root = folder({ 'locales/en.json': json({ a: 'A' }) })
+    const { isError, text } = await call(root, 'check_translations', {
+      settings: {}
+    })
+    expect(isError).toBe(true)
+    expect(text).toContain(`No ${CONFIG} was found`)
   })
 
   it('reports invalid settings as an error', async () => {
@@ -245,6 +266,111 @@ describe('check_translations', () => {
     })
     expect(isError).toBe(true)
     expect(text).toBe('all checks every issue, so it cannot be used with base.')
+  })
+})
+
+describe('settings sent with the call', () => {
+  // Every issue, as the folder is outside git
+  const locales = {
+    'i18n/en.json': json({ title: 'Title', brand: 'Acme', save: 'Save' }),
+    'i18n/ar.json': json({ brand: 'Acme', save: 'حفظ' })
+  }
+
+  it('checks without a settings file and writes nothing', async () => {
+    const root = folder(locales)
+    const { isError, data } = await call(root, 'check_translations', {
+      settings: { files: 'i18n/{locale}.json', format: 'vue-i18n' }
+    })
+    expect(isError).toBe(false)
+    expect(data).toMatchObject({ failed: true, errors: 1, warnings: 1 })
+    expect(data?.issues?.[0]).toMatchObject({ key: 'title' })
+    expect(readdirSync(root)).toEqual(['i18n'])
+  })
+
+  it('reads them as YAML text too', async () => {
+    const { data } = await call(folder(locales), 'check_translations', {
+      settings: 'files: i18n/{locale}.json\nignore-values: Acme\n'
+    })
+    expect(data).toMatchObject({ errors: 1, warnings: 0 })
+  })
+
+  it('takes every input of a workflow as it is', async () => {
+    const root = folder({
+      ...locales,
+      '.github/locale-guard.yml': 'fail-on: never\nignore-values: Acme\n'
+    })
+    const { isError, data } = await call(root, 'check_translations', {
+      settings: {
+        files: 'i18n/{locale}.json',
+        format: 'vue-i18n',
+        'fail-on': 'warning',
+        comment: 'false',
+        'config-file': '.github/locale-guard.yml',
+        'github-token': 'token'
+      }
+    })
+    expect(isError).toBe(false)
+    // fail-on sent with the call wins over the config file, as in the Action
+    expect(data).toMatchObject({ failed: true, errors: 1, warnings: 0 })
+  })
+
+  it('notes a config-file that is not there', async () => {
+    const { data } = await call(folder(locales), 'check_translations', {
+      settings: { files: 'i18n/{locale}.json', 'config-file': 'nope.yml' }
+    })
+    expect(data?.notes).toContain(
+      'Settings file "nope.yml" was not found, so only the settings sent with this call were used.'
+    )
+  })
+
+  it('uses the settings file over them', async () => {
+    const root = folder({
+      ...locales,
+      [CONFIG]: 'files: i18n/{locale}.json\nignore-values: Acme\n'
+    })
+    const { data } = await call(root, 'check_translations', {
+      settings: { files: 'nope/{locale}.json' }
+    })
+    expect(data).toMatchObject({ errors: 1, warnings: 0 })
+    expect(data?.notes).toContain(
+      `The settings in ${CONFIG} were used, so the settings sent with this call were not.`
+    )
+  })
+
+  it('reports invalid settings as an error', async () => {
+    const { isError, text } = await call(
+      folder(locales),
+      'check_translations',
+      {
+        settings: { files: 'i18n/{locale}.json', colour: 'red' }
+      }
+    )
+    expect(isError).toBe(true)
+    expect(text).toBe(
+      'Locale Guard settings are not valid:\nUnknown setting "colour"'
+    )
+  })
+
+  it('reports invalid YAML as an error', async () => {
+    const { isError, text } = await call(
+      folder(locales),
+      'check_translations',
+      {
+        settings: 'files: [i18n'
+      }
+    )
+    expect(isError).toBe(true)
+    expect(text).toMatch(/^settings is not valid YAML: /)
+  })
+
+  it('works for suggest_ignore_values', async () => {
+    const root = folder(locales)
+    const { isError, data } = await call(root, 'suggest_ignore_values', {
+      settings: { files: 'i18n/{locale}.json' }
+    })
+    expect(isError).toBe(false)
+    expect(data?.text).toContain('  - "Acme"  # same in ar')
+    expect(readdirSync(root)).toEqual(['i18n'])
   })
 })
 

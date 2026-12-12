@@ -1,7 +1,14 @@
 import { resolve } from 'node:path'
 import { analyze } from '../core/analyze.js'
 import { markNew } from '../core/baseline.js'
-import { CONFIG_FILE, type Config, parseConfig } from '../core/config.js'
+import {
+  CONFIG_FILE,
+  type Config,
+  type ConfigFile,
+  FORMATS,
+  parseConfig,
+  readConfigFile
+} from '../core/config.js'
 import { loadProject, localFileSource } from '../core/loaders/index.js'
 import { decide } from '../core/policy.js'
 import {
@@ -62,21 +69,37 @@ interface Loaded {
   notes: string[]
 }
 
-async function load(root: string): Promise<Loaded> {
+// As written in .localeguard.yml or under `with:` in a workflow
+export type SentSettings = Record<string, unknown> | string
+
+// Action inputs that are not settings
+const ACTION_ONLY = ['config-file', 'github-token']
+
+async function load(root: string, sent?: SentSettings): Promise<Loaded> {
+  const notes: string[] = []
   const file = await loadConfigFile(root, CONFIG_FILE)
   if (typeof file === 'string') throw new ToolError(file)
-  if (!file) {
-    throw new ToolError(
-      [
-        `No ${CONFIG_FILE} was found in ${root}. Add one next to package.json with the locale files, for example:`,
-        '',
-        '  files: locales/{locale}.json',
-        '',
-        'or ask the user to run npx locale-guard-cli --init in a terminal.'
-      ].join('\n')
+  const values = sentValues(sent)
+
+  let parsed
+  if (file) {
+    // The owner's file wins over settings the agent worked out
+    if (values) {
+      notes.push(
+        `The settings in ${CONFIG_FILE} were used, so the settings sent with this call were not.`
+      )
+    }
+    parsed = parseConfig({}, file)
+  } else if (values) {
+    parsed = parseConfig(
+      Object.fromEntries(
+        Object.entries(values).filter(([name]) => !ACTION_ONLY.includes(name))
+      ),
+      await actionConfigFile(root, values['config-file'], notes)
     )
+  } else {
+    throw new ToolError(noSettings(root))
   }
-  const parsed = parseConfig({}, file)
   if (!parsed.ok) {
     throw new ToolError(
       ['Locale Guard settings are not valid:', ...parsed.errors].join('\n')
@@ -87,7 +110,6 @@ async function load(root: string): Promise<Loaded> {
   const problem = missingBase(project, config)
   if (problem) throw new ToolError(problem)
 
-  const notes: string[] = []
   if (project.skipped.length > 0) {
     notes.push(
       `Skipped files whose name is not a locale code: ${project.skipped.join(', ')}. Narrow "files" if one of them is a real locale.`
@@ -96,9 +118,66 @@ async function load(root: string): Promise<Loaded> {
   return { root, config, project, notes }
 }
 
+// Undefined when nothing was sent
+function sentValues(
+  sent: SentSettings | undefined
+): Record<string, unknown> | undefined {
+  if (sent === undefined) return undefined
+  let values = sent
+  if (typeof sent === 'string') {
+    const read = readConfigFile('settings', sent)
+    if (typeof read === 'string') throw new ToolError(read)
+    values = read.values
+  }
+  return Object.keys(values).length > 0
+    ? (values as Record<string, unknown>)
+    : undefined
+}
+
+// As the Action reads `config-file`: settings sent with the call win over it
+async function actionConfigFile(
+  root: string,
+  path: unknown,
+  notes: string[]
+): Promise<ConfigFile | undefined> {
+  if (path === undefined || path === '') return undefined
+  if (typeof path !== 'string') {
+    throw new ToolError(
+      'Locale Guard settings are not valid:\nInvalid "config-file": expected text'
+    )
+  }
+  const file = await loadConfigFile(root, path)
+  if (typeof file === 'string') throw new ToolError(file)
+  if (!file) {
+    notes.push(
+      `Settings file "${path}" was not found, so only the settings sent with this call were used.`
+    )
+  }
+  return file
+}
+
+function noSettings(root: string): string {
+  return [
+    `No ${CONFIG_FILE} was found in ${root}. Call this tool again with settings, for example:`,
+    '',
+    '  "settings": { "files": "locales/{locale}.json", "format": "vue-i18n" }',
+    '',
+    'files: where the locale files are, with {locale} in place of the language code.',
+    `format: the translation library, one of ${Object.keys(FORMATS).join(', ')}.`,
+    'base-locale: the language the others are compared with, en when left out.',
+    'If a GitHub workflow uses mohamed-almarag/locale-guard, send every setting under its with: as it is.',
+    `To keep the settings for the next checks, they can be saved in ${CONFIG_FILE}, or the user can run npx locale-guard-cli --init in a terminal.`
+  ].join('\n')
+}
+
 export async function checkTranslations(
   cwd: string,
-  input: { path?: string; all?: boolean; base?: string }
+  input: {
+    path?: string
+    all?: boolean
+    base?: string
+    settings?: SentSettings
+  }
 ): Promise<CheckResult> {
   if (input.all && input.base) {
     throw new ToolError(
@@ -106,7 +185,8 @@ export async function checkTranslations(
     )
   }
   const { root, config, project, notes } = await load(
-    resolve(cwd, input.path ?? '.')
+    resolve(cwd, input.path ?? '.'),
+    input.settings
   )
 
   let issues = analyze(project, analyzeOptions(config))
@@ -167,9 +247,12 @@ function toListed(issue: Issue): ListedIssue {
 // Reads only: the settings file stays as it is
 export async function suggestValues(
   cwd: string,
-  input: { path?: string }
+  input: { path?: string; settings?: SentSettings }
 ): Promise<SuggestResult> {
-  const { config, project, notes } = await load(resolve(cwd, input.path ?? '.'))
+  const { config, project, notes } = await load(
+    resolve(cwd, input.path ?? '.'),
+    input.settings
+  )
   const empty = {
     notes,
     warnings: 0,

@@ -10,6 +10,13 @@ const path = z
     'Project folder, where .localeguard.yml is. Defaults to the folder the server runs in.'
   )
 
+const settings = z
+  .union([z.record(z.string(), z.unknown()), z.string()])
+  .optional()
+  .describe(
+    'Only when the project has no .localeguard.yml: the same settings as that file, e.g. {"files": "locales/{locale}.json", "format": "vue-i18n", "base-locale": "en"}. If a GitHub workflow uses mohamed-almarag/locale-guard, send every setting under its with: as it is. Nothing is written.'
+  )
+
 const issue = z.object({
   severity: z.enum(['error', 'warning']),
   locale: z.string(),
@@ -33,7 +40,7 @@ export function createServer(version: string, cwd: string): McpServer {
     'check_translations',
     {
       description:
-        "Check the project's translation files for missing keys, broken placeholders and untranslated text. Run it after you change a translation file. By default it lists only the issues added since the last commit.",
+        "Check the project's translation files for missing keys, broken placeholders and untranslated text. Run it after you change a translation file. By default it lists only the issues added since the last commit. It only reads: no file is written.",
       inputSchema: {
         path,
         all: z
@@ -45,7 +52,8 @@ export function createServer(version: string, cwd: string): McpServer {
           .optional()
           .describe(
             'Compare with this branch instead of the last commit, as a pull request does.'
-          )
+          ),
+        settings
       },
       outputSchema: {
         failed: z.boolean(),
@@ -66,7 +74,7 @@ export function createServer(version: string, cwd: string): McpServer {
     {
       description:
         'List the values left the same as the base locale, such as brand names, to add under ignore-values in .localeguard.yml. It only reads: the file is not changed.',
-      inputSchema: { path },
+      inputSchema: { path, settings },
       outputSchema: {
         notes: z.array(z.string()),
         text: z.string(),
