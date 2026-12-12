@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-12
+
+### Security
+
+- Updated `cross-spawn` to 7.1.2 and `minimatch` to 11.0.12 for their security
+  alerts. Both are used only by the development tools, not by the Action or the
+  CLI.
+
+### Added
+
+- A new npm package,
+  [locale-guard-cli-mcp](https://www.npmjs.com/package/locale-guard-cli-mcp)
+  1.0.0: an MCP server that lets AI agents such as Claude Code run the same
+  checks. `check_translations` lists the issues with their file, line and base
+  text, and `suggest_ignore_values` gives the same list as
+  `--suggest-ignore-values`. It reads `.localeguard.yml`, or the settings the
+  agent sends with the call, and never writes a file.
+
+### Changed
+
+- The README and the CLI's npm page link to the MCP server, and the npm page
+  shows the same badges as the README.
+- Updated `@formatjs/icu-messageformat-parser` to 3.5.23, and the build to
+  rollup 4.70.0 and `@rollup/plugin-commonjs` 29.1.0.
+- Updated the development tools: `@typescript-eslint/eslint-plugin` 8.75.0,
+  prettier 3.10.2 and lefthook 2.3.2.
+
 ## [1.4.0] - 2026-12-11
 
 ### Security
@@ -254,6 +281,7 @@ First release.
 - `fail-on`, `fail-on-existing`, `ignore-keys`, `ignore-locales`,
   `ignore-values` and `disable-checks`.
 
+[1.4.1]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.4.1
 [1.4.0]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.4.0
 [1.3.2]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.3.2
 [1.3.1]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.3.1
