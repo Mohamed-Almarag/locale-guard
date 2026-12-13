@@ -11,18 +11,14 @@ import {
   loadOptions
 } from '../core/settings.js'
 import { suggestIgnoreValues } from '../core/suggest-ignore-values.js'
-import type { Issue, Project } from '../core/types.js'
+import type { Project } from '../core/types.js'
 import { renderIgnoreValues } from '../reporters/ignore-values.js'
 import { renderReport } from '../reporters/markdown.js'
 import { type Style, renderTerminal } from '../reporters/terminal.js'
 import { HELP, readArgs } from './args.js'
-import {
-  commitFileSource,
-  forkPoint,
-  resolveCommit,
-  stagedFileSource
-} from './git.js'
+import { resolveCommit, stagedFileSource } from './git.js'
 import { runInit } from './init.js'
+import { analyzeBase, missingBase, patternsOf } from './project.js'
 import type { SelectRequest } from './select.js'
 
 export interface CliIO {
@@ -264,68 +260,6 @@ async function suggest(
 async function save(path: string, text: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, text)
-}
-
-function missingBase(project: Project, config: Config): string | undefined {
-  const baseLocale = config['base-locale']
-  if (project.locales.has(baseLocale)) return undefined
-  if (config['base-file']) {
-    return `Base file "${config['base-file']}" was not found. Check "base-file".`
-  }
-  const found = [...project.locales.keys()]
-  return found.length
-    ? `Base locale "${baseLocale}" was not found. Found: ${found.join(', ')}. Check "base-locale" and "files".`
-    : `No locale files match ${config.files.map((p) => `"${p}"`).join(', ')}. Check "files".`
-}
-
-type BaseResult =
-  | { status: 'ok'; issues: Issue[]; note?: string }
-  | { status: 'not-found' | 'skipped'; note: string }
-
-async function analyzeBase(
-  cwd: string,
-  ref: string,
-  config: Config,
-  branch: boolean
-): Promise<BaseResult> {
-  const commit = await resolveCommit(cwd, ref)
-  if (!commit.ok) {
-    return {
-      status: commit.reason === 'no-git' ? 'skipped' : 'not-found',
-      note:
-        commit.reason === 'no-git'
-          ? 'This folder is not in a git repository, so every issue is checked.'
-          : 'There is no commit yet, so every issue is checked.'
-    }
-  }
-  // A branch is compared from where this one started, as a pull request is
-  const start = branch ? await forkPoint(cwd, commit.sha) : commit.sha
-  try {
-    const source = await commitFileSource(
-      cwd,
-      start ?? commit.sha,
-      patternsOf(config)
-    )
-    const project = await loadProject(source, loadOptions(config))
-    return {
-      status: 'ok',
-      issues: analyze(project, analyzeOptions(config)),
-      note: start
-        ? undefined
-        : `Could not find where this branch started from ${ref} (no shared history, or a shallow clone), so it is compared with ${ref} itself.`
-    }
-  } catch (error) {
-    return {
-      status: 'skipped',
-      note: `Could not read the locale files of ${ref}, so every issue is checked. ${error instanceof Error ? error.message : ''}`
-    }
-  }
-}
-
-function patternsOf(config: Config): string[] {
-  return config['base-file']
-    ? [...config.files, config['base-file']]
-    : config.files
 }
 
 // Relative to the report, so the links work where it is opened

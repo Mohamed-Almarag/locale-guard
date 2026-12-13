@@ -39483,7 +39483,7 @@ function requirePicomatch () {
 var picomatchExports = /*@__PURE__*/ requirePicomatch();
 var picomatch = /*@__PURE__*/getDefaultExportFromCjs(picomatchExports);
 
-//#region packages/icu-skeleton-parser/date-time.ts
+// packages/icu-skeleton-parser/date-time.ts
 /**
 * https://unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table
 * Credit: https://github.com/caridy/intl-datetimeformat-pattern/blob/master/index.js
@@ -39598,11 +39598,9 @@ function parseDateTimeSkeleton(skeleton) {
 	});
 	return result;
 }
-//#endregion
-//#region node_modules/.aspect_rules_js/@formatjs_generated+unicode@0.0.0/node_modules/@formatjs_generated/unicode/icu-skeleton-parser-regex.js
+// node_modules/.aspect_rules_js/@formatjs_generated+unicode@0.0.0/node_modules/@formatjs_generated/unicode/icu-skeleton-parser-regex.js
 const WHITE_SPACE_REGEX = /[\t-\r \x85\u200E\u200F\u2028\u2029]/i;
-//#endregion
-//#region packages/icu-skeleton-parser/number.ts
+// packages/icu-skeleton-parser/number.ts
 function parseNumberSkeletonFromString(skeleton) {
 	if (skeleton.length === 0) throw new Error("Number skeleton cannot be empty");
 	const stringTokens = skeleton.split(WHITE_SPACE_REGEX).filter((x) => x.length > 0);
@@ -39724,9 +39722,12 @@ function parseNumberSkeleton(tokens) {
 				result.maximumFractionDigits = 0;
 				continue;
 			case "measure-unit":
-			case "unit":
 				result.style = "unit";
 				result.unit = icuUnitToEcma(token.options[0]);
+				continue;
+			case "unit":
+				result.style = "unit";
+				result.unit = token.options[0];
 				continue;
 			case "compact-short":
 			case "K":
@@ -39860,7 +39861,7 @@ function parseNumberSkeleton(tokens) {
 	return result;
 }
 
-//#region packages/icu-messageformat-parser/error.ts
+// packages/icu-messageformat-parser/error.ts
 let ErrorKind = /* @__PURE__ */ function(ErrorKind) {
 	/** Argument is unclosed (e.g. `{0`) */
 	ErrorKind[ErrorKind["EXPECT_ARGUMENT_CLOSING_BRACE"] = 1] = "EXPECT_ARGUMENT_CLOSING_BRACE";
@@ -39924,8 +39925,7 @@ let ErrorKind = /* @__PURE__ */ function(ErrorKind) {
 	ErrorKind[ErrorKind["UNCLOSED_TAG"] = 27] = "UNCLOSED_TAG";
 	return ErrorKind;
 }({});
-//#endregion
-//#region packages/icu-messageformat-parser/types.ts
+// packages/icu-messageformat-parser/types.ts
 let TYPE = /* @__PURE__ */ function(TYPE) {
 	/**
 	* Raw text
@@ -39990,12 +39990,10 @@ function isNumberSkeleton(el) {
 function isDateTimeSkeleton(el) {
 	return !!(el && typeof el === "object" && el.type === 1);
 }
-//#endregion
-//#region node_modules/.aspect_rules_js/@formatjs_generated+unicode@0.0.0/node_modules/@formatjs_generated/unicode/icu-messageformat-parser-regex.js
+// node_modules/.aspect_rules_js/@formatjs_generated+unicode@0.0.0/node_modules/@formatjs_generated/unicode/icu-messageformat-parser-regex.js
 const SPACE_SEPARATOR_REGEX = /[ \xA0\u1680\u2000-\u200A\u202F\u205F\u3000]/;
 const IDENTIFIER_PREFIX_REGEX = /([^\t-\r -\/:-@\[-\^`\{-~\x85\xA0-\xA7\xA9\xAB\xAC\xAE\xB0\xB1\xB6\xBB\xBF\xD7\xF7\u1680\u2000-\u200A\u2010-\u2029\u202F-\u203E\u2041-\u2053\u2055-\u205F\u2190-\u245F\u2500-\u2775\u2794-\u2BFF\u2E00-\u2E7F\u3000-\u3003\u3008-\u3020\u3030\uFD3E\uFD3F\uFE45\uFE46]*)/g;
-//#endregion
-//#region node_modules/.aspect_rules_js/@formatjs_generated+cldr.core@0.0.0/node_modules/@formatjs_generated/cldr.core/time-data.js
+// node_modules/.aspect_rules_js/@formatjs_generated+cldr.core@0.0.0/node_modules/@formatjs_generated/cldr.core/time-data.js
 const timeData = {
 	"001": ["H", "h"],
 	"419": [
@@ -40043,8 +40041,8 @@ const timeData = {
 	"AM": ["H", "hB"],
 	"AO": ["H", "hB"],
 	"AR": [
-		"h",
 		"H",
+		"h",
 		"hB",
 		"hb"
 	],
@@ -40167,8 +40165,8 @@ const timeData = {
 		"hB"
 	],
 	"CL": [
-		"h",
 		"H",
+		"h",
 		"hB",
 		"hb"
 	],
@@ -40394,6 +40392,7 @@ const timeData = {
 		"hb"
 	],
 	"HR": ["H", "hB"],
+	"HT": ["H", "hB"],
 	"HU": ["H", "h"],
 	"IC": [
 		"H",
@@ -40770,8 +40769,8 @@ const timeData = {
 	"PT": ["H", "hB"],
 	"PW": ["h", "H"],
 	"PY": [
-		"h",
 		"H",
+		"h",
 		"hB",
 		"hb"
 	],
@@ -40789,7 +40788,12 @@ const timeData = {
 		"h"
 	],
 	"RU": ["H"],
-	"RW": ["H", "h"],
+	"RW": [
+		"hB",
+		"hb",
+		"H",
+		"h"
+	],
 	"SA": [
 		"h",
 		"hB",
@@ -40960,8 +40964,8 @@ const timeData = {
 		"hB"
 	],
 	"UY": [
-		"h",
 		"H",
+		"h",
 		"hB",
 		"hb"
 	],
@@ -41021,12 +41025,7 @@ const timeData = {
 		"hb",
 		"hB"
 	],
-	"ZM": [
-		"h",
-		"hb",
-		"H",
-		"hB"
-	],
+	"ZM": ["H", "hB"],
 	"ZW": ["H", "h"],
 	"af-ZA": [
 		"H",
@@ -41159,8 +41158,7 @@ const timeData = {
 		"h"
 	]
 };
-//#endregion
-//#region packages/icu-messageformat-parser/date-time-pattern-generator.ts
+// packages/icu-messageformat-parser/date-time-pattern-generator.ts
 /**
 * Returns the best matching date time pattern if a date time skeleton
 * pattern is provided with a locale. Follows the Unicode specification:
@@ -41213,8 +41211,7 @@ function getDefaultHourSymbolFromLocale(locale) {
 	if (languageTag !== "root") regionTag = locale.maximize().region;
 	return (timeData[`${languageTag}-${regionTag}`] || timeData[regionTag || ""] || timeData[languageTag || ""] || timeData[`${languageTag}-001`] || timeData["001"])[0].charAt(0);
 }
-//#endregion
-//#region packages/icu-messageformat-parser/parser.ts
+// packages/icu-messageformat-parser/parser.ts
 const SPACE_SEPARATOR_START_REGEX = new RegExp(`^${SPACE_SEPARATOR_REGEX.source}*`);
 const SPACE_SEPARATOR_END_REGEX = new RegExp(`${SPACE_SEPARATOR_REGEX.source}*$`);
 function createLocation$1(start, end) {
@@ -41296,6 +41293,7 @@ var Parser$1 = class Parser {
 		this.locale = options.locale;
 		this.requiresOtherClause = !!options.requiresOtherClause;
 		this.shouldParseSkeletons = !!options.shouldParseSkeletons;
+		this.captureEscapes = !!options.captureEscapes;
 	}
 	parse() {
 		if (this.offset() !== 0) throw Error("parser can only be used once");
@@ -41310,6 +41308,7 @@ var Parser$1 = class Parser {
 						val: [{
 							type: 0,
 							value: this.message,
+							...this.captureEscapes && { rawValue: this.message },
 							location: createLocation$1(start, this.clonePosition())
 						}],
 						err: null
@@ -41442,7 +41441,8 @@ var Parser$1 = class Parser {
 			val: {
 				type: 0,
 				value,
-				location
+				location,
+				...this.captureEscapes && { rawValue: this.message.slice(start.offset, this.offset()) }
 			},
 			err: null
 		};
@@ -41924,8 +41924,7 @@ function _isPotentialElementNameChar(c) {
 function _isWhiteSpace(c) {
 	return c >= 9 && c <= 13 || c === 32 || c === 133 || c >= 8206 && c <= 8207 || c === 8232 || c === 8233;
 }
-//#endregion
-//#region packages/icu-messageformat-parser/index.ts
+// packages/icu-messageformat-parser/index.ts
 function pruneLocation(els) {
 	els.forEach((el) => {
 		delete el.location;
