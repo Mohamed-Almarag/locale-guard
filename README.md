@@ -3,12 +3,14 @@
 [![CI](https://github.com/Mohamed-Almarag/locale-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohamed-Almarag/locale-guard/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Mohamed-Almarag/locale-guard)](https://github.com/Mohamed-Almarag/locale-guard/releases)
 [![npm](https://img.shields.io/npm/v/locale-guard-cli)](https://www.npmjs.com/package/locale-guard-cli)
+[![node](https://img.shields.io/node/v/locale-guard-cli)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A GitHub Action that checks your translation files on every pull request, and
 tells you exactly what is missing or broken in each language before it reaches
 your users. The same checks run on your machine and in git hooks with
-[a CLI](#cli-and-git-hooks).
+[a CLI](#cli-and-git-hooks), and in AI agents such as Claude Code with
+[an MCP server](#ai-agents-mcp).
 
 It works with **vue-i18n** (and Nuxt), **ICU** messages (next-intl, react-intl),
 **plain JSON** (i18next, react-i18next) and **Rails** locale files, in JSON or
@@ -192,6 +194,24 @@ pre-push:
 
 `glob` runs the pre-commit check only when a locale file is staged. Use the same
 pattern as `files`, with `*` in place of `{locale}`.
+
+## AI agents (MCP)
+
+AI agents such as Claude Code run the same checks with
+[locale-guard-cli-mcp](https://www.npmjs.com/package/locale-guard-cli-mcp), so
+the agent finds and fixes what the pull request would report. In Claude Code, in
+your project folder:
+
+```bash
+claude mcp add --transport stdio locale-guard -- npx -y locale-guard-cli-mcp
+```
+
+Then ask in your own words, such as "Are there any translation problems in this
+project?". It reads `.localeguard.yml`. Without it, the agent sends the settings
+itself, or copies them from your workflow, and no file is written. The
+[npm page](https://www.npmjs.com/package/locale-guard-cli-mcp) shows how to add
+it for every project or for your team, how to add it to other clients, and its
+two tools.
 
 ## Checks
 

@@ -1,5 +1,11 @@
 # locale-guard-cli
 
+[![CI](https://github.com/Mohamed-Almarag/locale-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohamed-Almarag/locale-guard/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Mohamed-Almarag/locale-guard)](https://github.com/Mohamed-Almarag/locale-guard/releases)
+[![npm](https://img.shields.io/npm/v/locale-guard-cli)](https://www.npmjs.com/package/locale-guard-cli)
+[![node](https://img.shields.io/node/v/locale-guard-cli)](https://nodejs.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Mohamed-Almarag/locale-guard/blob/main/LICENSE)
+
 Checks your translation files for missing keys, broken placeholders, plural
 forms and untranslated text, on your machine and in git hooks. It runs the same
 checks as the [Locale Guard](https://github.com/Mohamed-Almarag/locale-guard)
@@ -547,6 +553,8 @@ CLI runs on your machine and in git hooks, before the code is pushed.
   [github.com/Mohamed-Almarag/locale-guard](https://github.com/Mohamed-Almarag/locale-guard)
 - The Action on
   [GitHub Marketplace](https://github.com/marketplace/actions/locale-guard)
+- For AI agents such as Claude Code:
+  [locale-guard-cli-mcp](https://www.npmjs.com/package/locale-guard-cli-mcp)
 - [Changelog](https://github.com/Mohamed-Almarag/locale-guard/blob/main/CHANGELOG.md)
 - [Report a bug or a false positive](https://github.com/Mohamed-Almarag/locale-guard/issues)
 - [Contributing](https://github.com/Mohamed-Almarag/locale-guard/blob/main/CONTRIBUTING.md)
