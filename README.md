@@ -213,6 +213,9 @@ itself, or copies them from your workflow, and no file is written. The
 it for every project or for your team, how to add it to other clients, and its
 two tools.
 
+To see its two tools and its quality score before you install it, open
+[its page on Glama](https://glama.ai/mcp/servers/Mohamed-Almarag/locale-guard).
+
 ## Checks
 
 | Check                    | Severity | What it finds                                                                                                                                    |
