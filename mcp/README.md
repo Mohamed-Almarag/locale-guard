@@ -154,6 +154,8 @@ checked.
 - Source code and the GitHub Action:
   [github.com/Mohamed-Almarag/locale-guard](https://github.com/Mohamed-Almarag/locale-guard)
 - The CLI: [locale-guard-cli](https://www.npmjs.com/package/locale-guard-cli)
+- Its page on Glama, with the tools and their quality score:
+  [glama.ai/mcp/servers/Mohamed-Almarag/locale-guard](https://glama.ai/mcp/servers/Mohamed-Almarag/locale-guard)
 - [Changelog](https://github.com/Mohamed-Almarag/locale-guard/blob/main/CHANGELOG.md)
 - [Report a bug or a false positive](https://github.com/Mohamed-Almarag/locale-guard/issues)
 - [Contributing](https://github.com/Mohamed-Almarag/locale-guard/blob/main/CONTRIBUTING.md)
