@@ -2,6 +2,13 @@ name: Bug report
 description: A wrong result, a missed issue or a crash
 labels: [bug]
 body:
+  - type: checkboxes
+    id: search
+    attributes:
+      label: Existing issues
+      options:
+        - label: I searched the existing issues and this is not reported yet.
+          required: true
   - type: dropdown
     id: kind
     attributes:
@@ -9,24 +16,35 @@ body:
       options:
         - It reported something that is not a problem (false positive)
         - It missed a real problem
-        - The action failed or crashed
+        - It failed or crashed
         - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where do you run it?
+      options:
+        - GitHub Action
+        - CLI or Git hook
+        - MCP server
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Version
-      description:
-        What you put after `@` in `uses:`, e.g. `v1`, `v1.1.0` or a commit.
-      placeholder: v1
+      description: >-
+        Action: what you put after `@` in `uses:`, e.g. `v1` or `v1.4.1`. CLI:
+        the output of `npx locale-guard-cli --version`. MCP server: the version
+        of the `locale-guard-cli-mcp` package.
+      placeholder: v1.4.1
     validations:
       required: true
   - type: dropdown
     id: format
     attributes:
-      label: Format
-      description: The `format` input in your workflow.
+      label: Translation library
       options:
         - vue-i18n
         - '@nuxtjs/i18n'
@@ -39,14 +57,17 @@ body:
         - react-i18next
         - next-i18next
         - i18next-vue
-        - json
+        - Rails I18n
+        - Other (plain JSON or YAML)
     validations:
       required: true
   - type: textarea
-    id: workflow
+    id: settings
     attributes:
-      label: Workflow
-      description: The Locale Guard step from your workflow file.
+      label: Settings
+      description:
+        The Locale Guard step from your workflow file, the CLI command you ran,
+        or your `.localeguard.yml`.
       render: yaml
     validations:
       required: true
@@ -54,14 +75,13 @@ body:
     id: messages
     attributes:
       label: Key and values
-      description:
-        The key, its value in the base locale and its value in the other locale.
+      description: >-
+        If it is about a message: the key, its value in the base locale and its
+        value in the other locale.
       placeholder: |
         key: cart.items
         en: "{count} items"
         fr: "{nombre} articles"
-    validations:
-      required: true
   - type: textarea
     id: result
     attributes:
@@ -78,3 +98,13 @@ body:
       description:
         Optional. A link to the workflow run or the pull request, if it is
         public.
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Did you use AI to write this report?
+      options:
+        - 'No'
+        - Yes, and I checked the result myself
+        - Yes, and I did not check it
+    validations:
+      required: true
