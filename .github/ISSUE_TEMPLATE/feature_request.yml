@@ -2,6 +2,13 @@ name: Feature request
 description: A new check, format or input
 labels: [enhancement]
 body:
+  - type: checkboxes
+    id: search
+    attributes:
+      label: Existing issues
+      options:
+        - label: I searched the existing issues and this is not requested yet.
+          required: true
   - type: textarea
     id: problem
     attributes:
@@ -17,10 +24,19 @@ body:
       description: What should Locale Guard do?
     validations:
       required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where would you use it?
+      options:
+        - GitHub Action
+        - CLI or Git hook
+        - MCP server
+        - All of them
   - type: input
     id: format
     attributes:
-      label: Format
+      label: Translation library
       description: Which translation library it is for, or "all".
   - type: checkboxes
     id: pr
