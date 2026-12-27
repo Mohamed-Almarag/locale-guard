@@ -96,12 +96,12 @@ Both tools only read: no file is written.
 
 Checks every locale against the base locale.
 
-| Input      | What it does                                                                                    |
-| ---------- | ----------------------------------------------------------------------------------------------- |
-| `path`     | The project folder. Default: the folder the server runs in.                                     |
-| `all`      | List every issue, not only the new ones.                                                        |
-| `base`     | Compare with where the branch started from this branch, such as `main`, as a pull request does. |
-| `settings` | The settings, when the project has no `.localeguard.yml`. See [Settings](#settings).            |
+| Input      | What it does                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `path`     | The project folder. Default: the project folder Claude Code gives, else the folder the server runs in. |
+| `all`      | List every issue, not only the new ones.                                                               |
+| `base`     | Compare with where the branch started from this branch, such as `main`, as a pull request does.        |
+| `settings` | The settings, when the project has no `.localeguard.yml`. See [Settings](#settings).                   |
 
 It returns whether the run fails under `fail-on`, the number of errors and
 warnings, notes such as files it skipped, and the issues. Each issue has its

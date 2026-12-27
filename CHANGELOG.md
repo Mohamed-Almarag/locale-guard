@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.2] - 2026-12-28
+
+### Security
+
+- Updated `hono` to 4.13.28 for its security alert. It comes with the MCP SDK
+  that builds the MCP server and is not part of the Action, the CLI or the MCP
+  server.
+
+### Added
+
+- `plugin/`: a Claude Code plugin that starts
+  [locale-guard-cli-mcp](https://www.npmjs.com/package/locale-guard-cli-mcp)
+  1.0.1, for Anthropic's plugin directory.
+
+### Changed
+
+- locale-guard-cli-mcp 1.0.1: when Claude Code gives the project folder
+  (`CLAUDE_PROJECT_DIR`), the server checks that folder by default, so it finds
+  the project even when it starts in another folder. A `path` sent with the call
+  still comes first, and other agents work as before.
+- Updated `@intlify/message-compiler` and `@intlify/shared` to 11.7.1. Since
+  11.5.3, a tab inside a placeholder reads as a space, as in vue-i18n.
+- Updated the MCP SDK to 1.32.3, the build to `@rollup/plugin-commonjs` 29.1.2,
+  `@rollup/plugin-node-resolve` 16.1.0 and `@rollup/plugin-typescript` 12.4.0,
+  and the development tools: `@typescript-eslint/eslint-plugin` 8.77.0, eslint
+  10.17.0, `eslint-config-prettier` 10.2.0, prettier 3.10.3, lefthook 2.3.3 and
+  `@types/node` 24.19.5.
+
 ## [1.4.1] - 2026-12-13
 
 ### Security
@@ -281,6 +309,7 @@ First release.
 - `fail-on`, `fail-on-existing`, `ignore-keys`, `ignore-locales`,
   `ignore-values` and `disable-checks`.
 
+[1.4.2]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.4.2
 [1.4.1]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.4.1
 [1.4.0]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.4.0
 [1.3.2]: https://github.com/Mohamed-Almarag/locale-guard/releases/tag/v1.3.2
