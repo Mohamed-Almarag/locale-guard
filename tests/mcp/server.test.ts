@@ -5,7 +5,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { describe, expect, it } from 'vitest'
 import { runCli } from '../../src/cli/run.js'
-import { createServer } from '../../src/mcp/server.js'
+import { createServer, projectFolder } from '../../src/mcp/server.js'
 import {
   type CheckResult,
   MAX_ISSUES,
@@ -80,6 +80,21 @@ describe('MCP server', () => {
       version: '1.2.3'
     })
     await client.close()
+  })
+})
+
+describe('projectFolder', () => {
+  it('takes the project folder that Claude Code gives', () => {
+    expect(projectFolder({ CLAUDE_PROJECT_DIR: '/work/shop' }, '/plugin')).toBe(
+      '/work/shop'
+    )
+  })
+
+  it('keeps the folder the server runs in without it', () => {
+    expect(projectFolder({}, '/work/shop')).toBe('/work/shop')
+    expect(projectFolder({ CLAUDE_PROJECT_DIR: '' }, '/work/shop')).toBe(
+      '/work/shop'
+    )
   })
 })
 

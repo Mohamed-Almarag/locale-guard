@@ -35,10 +35,10 @@ body:
     attributes:
       label: Version
       description: >-
-        Action: what you put after `@` in `uses:`, e.g. `v1` or `v1.4.1`. CLI:
+        Action: what you put after `@` in `uses:`, e.g. `v1` or `v1.4.2`. CLI:
         the output of `npx locale-guard-cli --version`. MCP server: the version
         of the `locale-guard-cli-mcp` package.
-      placeholder: v1.4.1
+      placeholder: v1.4.2
     validations:
       required: true
   - type: dropdown
