@@ -7,7 +7,7 @@ const path = z
   .string()
   .optional()
   .describe(
-    'Project folder, where .localeguard.yml is. Defaults to the folder the server runs in.'
+    'Project folder, where .localeguard.yml is. Defaults to the project folder that Claude Code gives (CLAUDE_PROJECT_DIR), else the folder the server runs in.'
   )
 
 const settings = z
@@ -29,6 +29,11 @@ const issue = z.object({
   baseValue: z.string().optional(),
   isNew: z.boolean()
 })
+
+// Claude Code names the project, which a plugin's server may not start in
+export function projectFolder(env: NodeJS.ProcessEnv, cwd: string): string {
+  return env.CLAUDE_PROJECT_DIR || cwd
+}
 
 // Read-only tools: nothing is written, so the agent can call them any time
 const annotations = { readOnlyHint: true, openWorldHint: false }

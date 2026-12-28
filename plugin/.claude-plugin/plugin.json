@@ -1,0 +1,24 @@
+{
+  "name": "locale-guard",
+  "version": "1.0.1",
+  "description": "Checks translation files for missing keys, broken placeholders, plural forms and untranslated text",
+  "author": {
+    "name": "Mohamed Almearag",
+    "url": "https://github.com/Mohamed-Almarag"
+  },
+  "homepage": "https://github.com/Mohamed-Almarag/locale-guard",
+  "repository": "https://github.com/Mohamed-Almarag/locale-guard",
+  "license": "MIT",
+  "keywords": [
+    "i18n",
+    "l10n",
+    "translations",
+    "vue-i18n",
+    "next-intl",
+    "i18next"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/Mohamed-Almarag/locale-guard/tree/main/mcp#readme",
+  "supportUrl": "https://github.com/Mohamed-Almarag/locale-guard/issues",
+  "network": { "hosts": ["registry.npmjs.org"] }
+}

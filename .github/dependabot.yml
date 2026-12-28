@@ -33,3 +33,6 @@ updates:
       # Major TypeScript releases need a manual check with the Rollup plugin.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
+      # The Linux binary of Rollup must match the rollup major in use.
+      - dependency-name: '@rollup/rollup-linux-x64-gnu'
+        update-types: ['version-update:semver-major']
